@@ -1,0 +1,15 @@
+{
+    "manifest_version": 3,
+    "name": "tg-chats-backuper",
+    "version": "1.0",
+    "description": "Скрининг содержимого телеграм чата",
+    "permissions": [
+      "webNavigation",
+      "activeTab",
+      "storage",
+      "tabs"
+    ],
+    "host_permissions": [
+      "https://web.telegram.org/"
+    ]
+}

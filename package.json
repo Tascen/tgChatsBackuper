@@ -1,0 +1,24 @@
+{
+  "name": "tg-chats-backuper",
+  "version": "1.0.0",
+  "description": "It`s simple app for screencasting necessary chat in tg, thereby bypassing the limitations of the \"archive chat\" function",
+  "main": "dist/manifest.json",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Tascen/tgChatsBackuper.git"
+  },
+  "keywords": [
+    "telegram",
+    "chrome",
+    "browser-extensions"
+  ],
+  "author": "timofeev.ad",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/Tascen/tgChatsBackuper/issues"
+  },
+  "homepage": "https://github.com/Tascen/tgChatsBackuper#readme"
+}
