@@ -1,15 +1,32 @@
 {
-    "manifest_version": 3,
-    "name": "tg-chats-backuper",
-    "version": "1.0",
-    "description": "Скрининг содержимого телеграм чата",
-    "permissions": [
-      "webNavigation",
-      "activeTab",
-      "storage",
-      "tabs"
-    ],
-    "host_permissions": [
-      "https://web.telegram.org/"
-    ]
+  "manifest_version": 3,
+  "name": "tg-chats-backuper",
+  "version": "1.0",
+  "description": "Скрининг содержимого телеграм чата",
+  "permissions": [
+    "scripting",
+    "activeTab",
+    "tabs",
+    "contextMenus",
+    "storage",
+    "tabCapture",
+    "downloads"
+  ],
+  "host_permissions": ["https://web.telegram.org/*"],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://web.telegram.org/*"],
+      "js": ["contentScript.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": ["injectedIntoPageScript.js"],
+      "matches": ["https://web.telegram.org/*"]
+    }
+  ]
 }
