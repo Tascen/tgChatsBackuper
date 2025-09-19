@@ -5,7 +5,7 @@
   
   const INJECTED_EMULATIONS_SCRIPT_PATH = "injectedIntoPageScript.js";
   
-  // Селекторы данные ниже, созданны способом Array.join при этом 
+  // Селекторы данные ниже, созданные способом Array.join при этом 
   //    элементы массивов под одним общим индексом это селекторы для одной общей версии верски ТГ   
 
   // В данном селекторе необходимо указывать тот элемент который бы содержал в себе все карточки чатов,
@@ -30,6 +30,9 @@
     ".messages-layout .MessageList.custom-scroll",
     "#column-center .chat.active .scrollable"
   ].join(", ");
+  const S__CHAT_HEADER = [
+    "#column-center .chat.active .chat-info-container"
+  ].join(", ");
   // В данной карте должны указываться непосредсвенно сами сообщения
   //    то есть не должно быть такого,
   //    что у сообщения кружочка будет селектор на его cover, а у гс на его duration 
@@ -39,7 +42,10 @@
   };
 
   const CL__INJECTED_BTN = "__tgchba__start_screan_cast_btn";
-  
+  const CL__INJECTED_CONTROL = "__tgchba__screan_cast_control";
+  const CL__INJECTED_LOADER_SPINNER = "__tgchba__screan_cast_res_loader_spinner";
+  const CN__IS_SHOW = "is-show";
+
   
   
   (function injectScript(path) {
@@ -131,6 +137,213 @@
 
   // Код ниже хотя и разделён на блоки, но модульным не является,
   //    то есть он слишком связный  
+
+  /* ------------------
+    START: Предоставление пользователю кнопки "Записать чат"
+      *Которая запускает соответствующую US
+  -------------------*/
+  const formatMilliseconds = (milliseconds)=>{
+    const totalSeconds = Math.floor(milliseconds / 1000);
+    const hours = Math.floor(totalSeconds / 3600);
+    const remainingSecondsAfterHours = totalSeconds % 3600;
+    const minutes = Math.floor(remainingSecondsAfterHours / 60);
+    const seconds = remainingSecondsAfterHours % 60;
+
+    return [hours, minutes, seconds];
+  }
+  const createLoader = ()=>{
+    let spinner = document.body.querySelector(`.${CL__INJECTED_LOADER_SPINNER}`);
+
+    if (!spinner) {
+      const chatHeaderRect = document.querySelector(S__CHAT_HEADER)?.getBoundingClientRect() || {top: 0, height: 0, left: 0, width: 0};
+      
+      const style = document.createElement("style");
+      style.innerHTML = `
+        .${CL__INJECTED_LOADER_SPINNER} {
+          position: fixed;
+          top: calc(${chatHeaderRect.top + chatHeaderRect.height}px + 1rem);
+          left: calc(${chatHeaderRect.left + chatHeaderRect.width}px - 1.5rem);
+          transform: translateX(-100%);
+
+          width: var(--chat-input-size, 3.375rem);
+          height: var(--chat-input-size, 3.375rem);
+          border-radius: 100px;
+
+          z-index: 20;
+          background-color: var(--message-highlighting-color); /* #0000004d; */
+        }
+        .${CL__INJECTED_LOADER_SPINNER} span {
+          display: block;
+          width: 100%;
+          height: 100%;
+
+          border: 3px solid transparent;
+          border-radius: 50%;
+          border-right-color: var(--message-icon-text-color, #fff);
+
+          animation: rotate 1s linear infinite;
+        }
+
+        .${CL__INJECTED_LOADER_SPINNER} {
+          will-change: margin-top, opacity;
+        }
+        .${CL__INJECTED_LOADER_SPINNER}:not(.${CN__IS_SHOW}) {
+          margin-top: 40px;
+          opacity: 0;
+          visibility: hidden;
+
+          transition: 0.5s opacity ease, 0.5s margin-top ease, visibility 0s 0.5s ease;
+        }
+        .${CL__INJECTED_LOADER_SPINNER}.${CN__IS_SHOW} {
+          margin-top: 0px;
+          opacity: 1;
+          visibility: visible;
+          
+          transition: 0.5s opacity ease, 0.5s margin-top ease, visibility 0s 0s ease;
+        }
+      `
+
+      spinner = document.createElement("div");
+      spinner.setAttribute("class", `you-spin-me-round ${CL__INJECTED_LOADER_SPINNER}`);
+      spinner.innerHTML = "<span></span>"
+      // spinner.innerHTML = `
+      //   <svg xmlns="http://www.w3.org/2000/svg" class="preloader-circular" viewBox="27 27 54 54">
+      //     <circle class="preloader-path-new" cx="54" cy="54" r="24" fill="none" stroke-miterlimit="10"></circle>
+      //   </svg>
+      // `;
+
+      document.head.appendChild(style);
+      document.body.appendChild(spinner);
+    }
+
+    return (isVis)=>spinner.classList[isVis ? "add" : "remove"](CN__IS_SHOW);
+  }
+  const showControl = (stopRequestedRef, pageRecording)=>{
+    let control = document.body.querySelector(`.${CL__INJECTED_CONTROL}`);
+
+    if (!control) {
+      const chatHeaderRect = document.querySelector(S__CHAT_HEADER)?.getBoundingClientRect() || {top: 0, height: 0, left: 0, width: 0};
+      
+      const style = document.createElement("style");
+      style.innerHTML = `
+        .${CL__INJECTED_CONTROL} {
+          position: fixed;
+          top: calc(${chatHeaderRect.top + chatHeaderRect.height}px + 1rem);
+          left: calc(${chatHeaderRect.left + chatHeaderRect.width}px - 1.5rem);
+          transform: translateX(-100%);
+
+          z-index: 20;
+
+          display: flex;
+          flex-direction: row-reverse;
+        }
+        .${CL__INJECTED_CONTROL} > span {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          text-align: center;
+
+          -webkit-user-select: none;
+          -moz-user-select: none;
+          user-select: none;
+
+          width: calc(var(--chat-input-size, 3.375rem) * 2);
+          height: var(--chat-input-size, 3.375rem);
+          border-radius: 100px;
+
+          color: var(--message-icon-text-color, #fff);
+          background-color: var(--message-highlighting-color);
+        }
+        .${CL__INJECTED_CONTROL} > button {
+          width: var(--chat-input-size, 3.375rem);
+          height: var(--chat-input-size, 3.375rem);
+          border-radius: 100px;
+
+          color: var(--message-icon-text-color, #fff);
+          background-color: var(--message-highlighting-color);
+        }
+        .${CL__INJECTED_CONTROL} > span {
+          margin-right: 0.5rem;
+        }
+        .${CL__INJECTED_CONTROL} * {
+          white-space: nowrap;
+          color: var(--message-icon-text-color, #fff) !important;
+        }
+
+
+        .${CL__INJECTED_CONTROL} > button {
+          will-change: transform, background-color;
+          /* transition: transform 0.5s ease, background-color 0.5s ease; */
+
+          transition: transform .15s ease-in-out, background-color .15s ease-in-out;
+        }
+        .${CL__INJECTED_CONTROL} > button:hover {
+          background-color:rgba(170, 170, 170, 0.54) !important; /* var(--light-secondary-text-color, #aaaaaa14); */
+        }
+        .${CL__INJECTED_CONTROL} > button:active {
+          transform: scale(0.9);
+          background-color:rgba(170, 170, 170, 0.64) !important; /* var(--light-secondary-text-color, #aaaaaa14); */
+        }
+
+        .${CL__INJECTED_CONTROL} {
+          will-change: margin-top, opacity;
+        }
+        .${CL__INJECTED_CONTROL}:not(.${CN__IS_SHOW}) {
+          margin-top: 40px;
+          opacity: 0;
+          visibility: hidden;
+
+          transition: 0.5s opacity ease, 0.5s margin-top ease, visibility 0s 0.5s ease;
+        }
+        .${CL__INJECTED_CONTROL}.${CN__IS_SHOW} {
+          margin-top: 0px;
+          opacity: 1;
+          visibility: visible;
+
+          transition: 0.5s opacity ease, 0.5s margin-top ease, visibility 0s 0s ease;
+        }
+      `
+
+      const btn = document.createElement("button");
+      btn.setAttribute("class", "btn-icon pinned-container-close pinned-message-close");
+      btn.innerHTML = `<span class="tgico button-icon"></span>`;
+
+      const span = document.createElement("span");
+      
+      control = document.createElement("div");
+      control.classList.add(CL__INJECTED_CONTROL);      
+
+      control.appendChild(btn);
+      control.appendChild(span);
+
+      document.head.appendChild(style);
+      document.body.appendChild(control);
+    }
+
+    const timeContentBox = control.querySelector("& > span");
+    control.querySelector("button").onclick = ()=>{
+      stopRequestedRef.current = true;
+      control.classList.remove(CN__IS_SHOW);
+    }
+    try {
+      (function updateTime(){
+        if (stopRequestedRef.current) {return}
+
+        timeContentBox.innerHTML = formatMilliseconds(performance.now() - pageRecording.startTimePoint).join(":");
+        requestAnimationFrame(updateTime)
+      })();
+    } catch (err) {}
+
+    setTimeout(()=>{
+      control.classList.add(CN__IS_SHOW);
+    }, 50)
+  }
+  /* ------------------
+    END: Предоставление пользователю кнопки "Записать чат"
+      *Которая запускает соответствующую US
+  -------------------*/
+
+
 
   /* ------------------
     START: Предоставление пользователю кнопки "Записать чат"
@@ -293,7 +506,7 @@
         mediaRecorder.ondataavailable = (e) => { if (e.data && e.data.size) recordedBlobs.push(e.data); };
         mediaRecorder.start(1000);
 
-        pageRecording = { mediaRecorder, stream, recordedBlobs };
+        pageRecording = { mediaRecorder, stream, recordedBlobs, startTimePoint: performance.now() };
       } catch (err) {
         console.error('getDisplayMedia failed or was cancelled by user', err);
       }
@@ -414,11 +627,14 @@
       }
     };
     
+    const switchLoaderVis = createLoader();
+    showControl(stopRequestedRef, pageRecording);
     await doScroll();
 
     /* ------------------
       START: Завершение записи экрана
     -------------------*/
+    switchLoaderVis(true);
     if (pageRecording) {
       pageRecording.mediaRecorder.stop();
       // подождём последний ondataavailable
@@ -439,6 +655,7 @@
         chrome.runtime.sendMessage({ cmd: 'stopCapture' }, res => resolve(res))
       );
     }
+    switchLoaderVis(false);
     /* ------------------
       START: Завершение записи экрана
     -------------------*/
