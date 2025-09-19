@@ -5,14 +5,31 @@
   
   const INJECTED_EMULATIONS_SCRIPT_PATH = "injectedIntoPageScript.js";
   
+  // Селекторы данные ниже, созданны способом Array.join при этом 
+  //    элементы массивов под одним общим индексом это селекторы для одной общей версии верски ТГ   
+
   // В данном селекторе необходимо указывать тот элемент который бы содержал в себе все карточки чатов,
   //    включая те которые находяться в других папках
-  const S__CHATS_CARDS_CONTAINER = "#LeftColumn";
-  const S__CHAT_CARD = ".ListItem, .Chat, .chat-item-clickable";
-  const S__CHAT_CONTEXT_MENU_OPTIONS_PARENT_NODE = ".menu-container:has(> .MenuItem), .menu-container *:has(> .MenuItem)"
-  const S__MESSAGES_LAYOUT_UPDATE_KEY = ".messages-layout .MiddleHeader .ChatInfo .Avatar:has(~ .info .status:not(&.DotAnimation))";
-  // ".messages-layout .Avatar"
-  const S__MESSAGES_MOST_RELATIVE_SCROLLABLE_CONTAINER = ".messages-layout .MessageList.custom-scroll";
+  const S__CHATS_CARDS_CONTAINER = [
+    "#LeftColumn, #column-left",
+    ".chatlist",
+  ].join(", ");
+  const S__CHAT_CARD = [
+    ".ListItem, .Chat, .chat-item-clickable",
+    "chatlist-chat, a[href]"
+  ].join(", ");
+  const S__CHAT_CONTEXT_MENU_OPTIONS_PARENT_NODE = [
+    ".menu-container:has(> .MenuItem), .menu-container *:has(> .MenuItem)",
+    "#page-chats .contextmenu"
+  ].join(", ");
+  const S__MESSAGES_LAYOUT_UPDATE_KEY = [
+    ".messages-layout .MiddleHeader .ChatInfo .Avatar:has(~ .info .status:not(&.DotAnimation))",
+    ".chat-info .user-title"
+  ].join(", ");
+  const S__MESSAGES_MOST_RELATIVE_SCROLLABLE_CONTAINER = [
+    ".messages-layout .MessageList.custom-scroll",
+    "#column-center .chat.active .scrollable"
+  ].join(", ");
   // В данной карте должны указываться непосредсвенно сами сообщения
   //    то есть не должно быть такого,
   //    что у сообщения кружочка будет селектор на его cover, а у гс на его duration 
@@ -131,20 +148,37 @@
   const injectScreencastButton = (menuEle/*: HTMLElement*/, cardEle/*: HTMLElement*/)=>{
     if (menuEle.querySelector(`.${CL__INJECTED_BTN}`)) {return}
 
-    // Кнопка выглядит так:
-    /*
-        <div role="menuitem" tabindex="0" :class="`MenuItem compact ${CL__INJECTED_BTN}`">
-            <i class="icon icon-archive" aria-hidden="true"></i>
-            <span class="list-item-ellipsis">Archive</span>
+    let btn;
+    if (menuEle.querySelector("& > *[role='menuitem']")) {
+      // Кнопка выглядит так:
+      /*
+          <div role="menuitem" tabindex="0" :class="`MenuItem compact ${CL__INJECTED_BTN}`">
+              <i class="icon icon-archive" aria-hidden="true"></i>
+              <span class="list-item-ellipsis">Archive</span>
+          </div>
+      */
+      btn = document.createElement("div");
+      btn.setAttribute("role", "menuitem")
+      btn.setAttribute("tabindex", "0")
+      btn.setAttribute("class", "MenuItem compact")
+      btn.innerHTML = `<i class="icon icon-archive" aria-hidden="true"></i><span class="list-item-ellipsis">${"Сделать запись экрана"}</span>`;
+    } else {
+      /*
+        <div class="btn-menu-item rp-overflow">
+          <span class="tgico btn-menu-item-icon"></span>
+          <span class="i18n btn-menu-item-text">Mark as unread</span>
         </div>
-    */
-    const btn = document.createElement("div");
+      */
+      btn = menuEle.children[0].cloneNode(true);
+      // Разделение по подобному регулярному вырожению делается, так как: 
+      //    1) Известно наверника, что текст начинается с заглавной буквы
+      //    2) Известно, что может быть, а может и не быть наличие отступа 
+      const [icon, text] = btn.innerText.split(/[\n]{0,}[A-ZА-Я]/);
+      btn.innerHTML = btn.innerHTML.replace(icon, " ");
+      btn.innerHTML = btn.innerHTML.replace(new RegExp(`[A-Z-А-Я]${text}`), "Сделать запись экрана");
+    }
+
     btn.classList.add(CL__INJECTED_BTN);
-    btn.setAttribute("role", "menuitem")
-    btn.setAttribute("tabindex", "0")
-    btn.setAttribute("class", "MenuItem compact")
-    btn.innerHTML = `<i class="icon icon-archive" aria-hidden="true"></i><span class="list-item-ellipsis">${"Сделать запись экрана"}</span>`
-    
     btn.addEventListener("click", async (e) => {
       e.stopPropagation();
       await startScreencastFlow(cardEle);
@@ -153,13 +187,41 @@
       try { menuEle.remove(); } catch(err){}
     });
 
-    menuEle.appendChild(btn);
+    let  = 0;
+    (function forceAppend(counter = 0) {
+      menuEle.appendChild(btn);
+      setTimeout(()=>{
+        if (!menuEle.isEqualNode(btn.parentNode)) {
+          if ( counter < 4) {
+            forceAppend(counter + 1)
+          } else {
+            console.error("Can`t add context menu`s button");
+          }
+        }
+      }, 100)
+    })()
   }
 
-  chatsCardsContainer.addEventListener("contextmenu", (event) => {
+  document.addEventListener("contextmenu", (event) => {
     const chatCard = event.target.closest(S__CHAT_CARD);
     
     if (!chatCard) {return;}
+    
+    const observer = new MutationObserver((...[, obs])=>{
+      const menu = document.querySelector(S__CHAT_CONTEXT_MENU_OPTIONS_PARENT_NODE);
+      if (menu) {
+        obs.disconnect();
+        injectScreencastButton(menu, chatCard);
+      }
+    });
+    observer.observe(document.body, {childList: true, subtree: true});
+    setTimeout(() => observer.disconnect(), 1500);
+  });
+  // Данный слушатель, просто fallback
+  document.addEventListener("mousedown", (event) => {
+    const chatCard = event.target.closest(S__CHAT_CARD);
+    
+    if (!chatCard && event.button !== 2) {return;}
     
     const observer = new MutationObserver((...[, obs])=>{
       const menu = document.querySelector(S__CHAT_CONTEXT_MENU_OPTIONS_PARENT_NODE);
