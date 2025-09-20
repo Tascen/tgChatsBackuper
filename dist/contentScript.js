@@ -37,14 +37,64 @@
   //    то есть не должно быть такого,
   //    что у сообщения кружочка будет селектор на его cover, а у гс на его duration 
   const SPECIAL_MESSAGES_SELECTORS = {
-    "round": '.message-content:has(.message-media-duration)',
-    "audio": '.message-content:has(.voice-duration)',
+    "round": {
+      curr: [
+        ".message-content:has(.message-media-duration)",
+        ".media-container:has(.media-round)"
+      ].join(", "),
+      claimPlayEle: [
+        "canvas"
+      ].join(", "),
+      dur: [
+        ".video-time"
+      ].join(", "),
+      video: [
+        "video"
+      ].join(", "),
+      canvas: [
+        "canvas"
+      ].join(", "),
+    },
+    "image": {
+      curr: [
+        ".message-content:has(.message-media-duration)",
+        "*[data-peer-id]:has(img):not(:has(.media-round))" //.media-container
+      ].join(", "),
+      claimOpenEle: [
+        "img"
+      ].join(", "),
+      claimCloseBtn: [
+        ".media-viewer-buttons >:nth-last-child(1)"
+      ].join(", "),
+      img: [
+        "img"
+      ].join(", "),
+      canvas: [
+        "canvas"
+      ].join(", "),
+    },
+    "audio": {
+      curr: [
+        '.message-content:has(.voice-duration)',
+        ".message .audio"
+      ].join(", "),
+      claimPlayBtn: [
+        ".audio-toggle"
+      ].join(", "),
+      dur: [
+        ".audio-time"
+      ].join(", "),
+      audio: [
+        "audio-element",
+      ].join(", "),
+    },
   };
 
   const CL__INJECTED_BTN = "__tgchba__start_screan_cast_btn";
   const CL__INJECTED_CONTROL = "__tgchba__screan_cast_control";
   const CL__INJECTED_LOADER_SPINNER = "__tgchba__screan_cast_res_loader_spinner";
   const CN__IS_SHOW = "is-show";
+  const CN__is_MARKED_MEDIA = "is-markered_media";
 
   
   
@@ -454,6 +504,64 @@
 
 
   /* ------------------
+    START: Предоставление пользователю кнопки "Записать чат"
+      *Которая запускает соответствующую US
+  -------------------*/
+  // Данная функция возвращает длительность паузы в ms (пример)
+  const onMediaEncountered = async (ele)=>{
+    // Здесь можно прочитать длительность из elem.innerText или вычислить
+    // Пример: парсим mm:ss -> seconds
+    try {
+      const txt = ele.innerText || "";
+      // Регулярное вырожение /(?:(\d+):)?(\d{1,2})$/ было заменено на /(?:(\d+):)?(\d{1,2})/
+      //    так как в некоторых верстках ТГ содержимое txt может иметь символ иконку
+      const m = txt.trim().match(/(?:(\d+):)?(\d{1,2})/);
+      if (m) {
+        const minutes = parseInt(m[1] || "0", 10);
+        const seconds = parseInt(m[2] || "0", 10);
+        const totalMs = (minutes * 60 + seconds) * 1000;
+        return totalMs + 500; // добавим 0.5s запас
+      }
+    } catch(e){}
+    // fallback pause
+    return 1500;
+  }
+  const onMediaGet = async (type, group, ele)=>{
+    
+
+    if (type === "round") {
+      console.log("onMediaGet", {type, group, ele});
+      // ele.querySelector(group.video);
+      const playBtnSelector = getUniqueSelector(ele.querySelector(group.claimPlayEle));
+      const delay = await onMediaEncountered(ele.querySelector(group.dur));
+      await runEventAsUser({type: "nativeClick", selector: playBtnSelector});
+      await new Promise(res=>setTimeout(res, delay + 2000 * 2));
+
+    } else if (type === "image") {
+      // Данные ниже вызовы "await new Promise((res)=>setTimeout(res, 2000));"
+      //    это костыльный и простой вариант ожидания отработки обработчиков на события кликов от самого ТГ 
+      const clickableEleSelector = getUniqueSelector(ele.querySelector(group.claimOpenEle));
+      await runEventAsUser({type: "nativeClick", selector: clickableEleSelector});
+      await new Promise((res)=>setTimeout(res, 2000));
+
+      const closeBtnSelector = getUniqueSelector(document.body.querySelector(group.claimCloseBtn));
+      await runEventAsUser({type: "nativeClick", selector: closeBtnSelector});
+      await new Promise((res)=>setTimeout(res, 2000));
+    } else if (type === "audio") {
+      const playBtnSelector = getUniqueSelector(ele.querySelector(group.claimPlayBtn));
+      const delay = await onMediaEncountered(ele.querySelector(group.dur));
+      await runEventAsUser({type: "nativeClick", selector: playBtnSelector});
+      await new Promise(res=>setTimeout(res, delay + 2000 * 2));
+    }
+  }
+  /* ------------------
+    END: Предоставление пользователю кнопки "Записать чат"
+      *Которая запускает соответствующую US
+  -------------------*/
+
+
+
+  /* ------------------
     START: US "Запись чат"
   -------------------*/
   async function startScreencastFlow(cardEl) {
@@ -542,26 +650,10 @@
     // clientHeight = scrollableMsgContainer.clientHeight
     // скорость: скролл расстояния clientHeight за time = clientHeight / 24 -> значит скорость = 24 px/sec
     const speedPxPerSec = 24;
+    const headerOffset = (document.querySelector(S__CHAT_HEADER)?.getBoundingClientRect() || {bottom: document.body.clientHeight * 0.1}).bottom
 
     let stopRequestedRef = {current: false};
 
-    // Данная функция возвращает длительность паузы в ms (пример)
-    const onMediaEncountered = async (ele)=>{
-      // Здесь можно прочитать длительность из elem.innerText или вычислить
-      // Пример: парсим mm:ss -> seconds
-      try {
-        const txt = ele.innerText || "";
-        const m = txt.trim().match(/(?:(\d+):)?(\d{1,2})$/);
-        if (m) {
-          const minutes = parseInt(m[1] || "0", 10);
-          const seconds = parseInt(m[2] || "0", 10);
-          const totalMs = (minutes * 60 + seconds) * 1000;
-          return totalMs + 500; // добавим 0.5s запас
-        }
-      } catch(e){}
-      // fallback pause
-      return 1500;
-    }
     // Данная функция вызывается при достижении конца для скроллинга
     //    Её булевый ответ означает continue?
     const atScrollEndHook = ()=>{
@@ -594,17 +686,21 @@
 
         // Попытка зафектироваться на специальных элемента попадающих в область видимости 
         //    *К таким относяться аудио/видео сообщения кружочки, а так же загружающиеся фото
-        for (const sel of Object.values(SPECIAL_MESSAGES_SELECTORS)) {
-          const elems = Array.from(scrollableMsgContainer.querySelectorAll(sel));
+        for (const [type, selsGroup] of Object.entries(SPECIAL_MESSAGES_SELECTORS)) {
+          const elems = Array.from(scrollableMsgContainer.querySelectorAll(selsGroup.curr)).filter((ele)=>!ele.classList.contains(CN__is_MARKED_MEDIA));
           for (const ele of elems) {
             const rect = ele.getBoundingClientRect();
             // Проверим находится ли элемент в зоне видимости контейнера
             const containerRect = scrollableMsgContainer.getBoundingClientRect();
-            const isVisible = (rect.bottom > containerRect.top) && (rect.top < containerRect.bottom);
+            const isVisible = (true &&
+              (rect.bottom > containerRect.top) &&
+              (rect.top < containerRect.bottom) &&
+              rect.top >= headerOffset
+            );
             
             if (isVisible) {
-              const delay = await onMediaEncountered(ele);
-              await new Promise(res=>setTimeout(res, delay));
+              ele.classList.add(CN__is_MARKED_MEDIA);
+              await onMediaGet(type, selsGroup, ele);
               lastTime = performance.now();
             }
           }
