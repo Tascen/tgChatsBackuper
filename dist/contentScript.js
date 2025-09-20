@@ -189,8 +189,8 @@
   //    то есть он слишком связный  
 
   /* ------------------
-    START: Предоставление пользователю кнопки "Записать чат"
-      *Которая запускает соответствующую US
+    START: Функции для предоставления пользователю UI
+      *Отображаемого в момент записи экрана
   -------------------*/
   const formatMilliseconds = (milliseconds)=>{
     const totalSeconds = Math.floor(milliseconds / 1000);
@@ -389,8 +389,8 @@
     }, 50)
   }
   /* ------------------
-    END: Предоставление пользователю кнопки "Записать чат"
-      *Которая запускает соответствующую US
+    END: Функции для предоставления пользователю UI
+      *Отображаемого в момент записи экрана
   -------------------*/
 
 
@@ -413,6 +413,7 @@
 
     let btn;
     if (menuEle.querySelector("& > *[role='menuitem']")) {
+      // TODO: Удалить иконку кнопки и посмотреть не сьедет ли верска
       // Кнопка выглядит так:
       /*
           <div role="menuitem" tabindex="0" :class="`MenuItem compact ${CL__INJECTED_BTN}`">
@@ -420,6 +421,10 @@
               <span class="list-item-ellipsis">Archive</span>
           </div>
       */
+      // Создана она по подобию остальных кнопок в меню
+      //    *При этом не создаётся копированием,
+      //        так как на момент написания коментария доступа к необходимой верске нет
+
       btn = document.createElement("div");
       btn.setAttribute("role", "menuitem")
       btn.setAttribute("tabindex", "0")
@@ -480,7 +485,7 @@
     observer.observe(document.body, {childList: true, subtree: true});
     setTimeout(() => observer.disconnect(), 1500);
   });
-  // Данный слушатель, просто fallback
+  // Данный слушатель, просто фэлбек к событию обработчику события contextmenu
   document.addEventListener("mousedown", (event) => {
     const chatCard = event.target.closest(S__CHAT_CARD);
     
@@ -527,8 +532,6 @@
     return 1500;
   }
   const onMediaGet = async (type, group, ele)=>{
-    
-
     if (type === "round") {
       console.log("onMediaGet", {type, group, ele});
       // ele.querySelector(group.video);
@@ -565,7 +568,6 @@
     START: US "Запись чат"
   -------------------*/
   async function startScreencastFlow(cardEl) {
-    // найдём селектор ссылки в карточке (пример)
     const anchor = cardEl.querySelector("a") || cardEl;
     const anchorSelector = getUniqueSelector(anchor);
     const prevUpdateKey = await waitElement(S__MESSAGES_LAYOUT_UPDATE_KEY, 1000).then((ele)=>ele?.parentNode.innerHTML).catch(()=>"");
