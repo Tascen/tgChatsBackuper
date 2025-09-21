@@ -2,7 +2,8 @@
   // TODO: Добавить баг-фикс для кейса, 
   //      когда несколько не продемонстрированных *(запущенных проигрываться и.т.д...)
   //      медиа файлов видны во вьюпорте одновременно,
-  //    который так, что первыми демонстрируются самые верхние элементы, хотя должно быть наоборот 
+  //    который так, что первыми демонстрируются самые верхние элементы, хотя должно быть наоборот
+
   console.log("DEBUG");
   
 
@@ -32,15 +33,15 @@
   ].join(", ");
   const S__MESSAGES_LAYOUT_CHAT_TITLE = [
     // ".messages-layout .MiddleHeader .ChatInfo .Avatar:has(~ .info .status:not(&.DotAnimation))",
-    ".chat.active .chat-info .peer-title"
+    "#column-center .chat.active .chat-info .peer-title"
   ].join(", ");
   const S__CLOSE_CURRENT_CHAT_BTN = [
     // "",
-    ".chat.active .chat-info-container *[class*='close-button']"
+    "#column-center .chat.active .chat-info-container *[class*='close-button']"
   ].join(", ");
   const S__MESSAGES_LAYOUT_UPDATE_KEY = [
     ".messages-layout .MiddleHeader .ChatInfo .Avatar:has(~ .info .status:not(&.DotAnimation))",
-    ".chat.active .chat-info .peer-title, .chat.active .chat-info .user-title"
+    "#column-center .chat.active .chat-info .peer-title, .chat.active .chat-info .user-title"
   ].join(", ");
   const S__MESSAGES_MOST_RELATIVE_SCROLLABLE_CONTAINER = [
     ".messages-layout .MessageList.custom-scroll",
@@ -572,6 +573,8 @@
     return 1500;
   }
   const presentMedia = async (type, group, ele, recalcUiFunc)=>{
+    // TODO: Добавить обработку кейса когда прежде чем продемонстрировать медиа (в основном видео или фото), 
+    //    по нему необходимо кликну для загрузки *(такое происходит когда в настройках отключена авто-загрузка) 
     if (type === "image") {
       const containers = [].slice.call(ele.querySelectorAll(group.anyTypeClickableMediaContainer));
       const timeDelta = [];
@@ -668,9 +671,14 @@
     const anchor = cardEl.querySelector("a") || cardEl;
     const anchorChatTitle = cardEl.querySelector(S__CHAT_CARD_TITLE)?.innerText;
     const anchorSelector = getUniqueSelector(anchor);
+    const maxAttempts = 6;
+
+    
+    const tryOpenChat = async (attempt = 1)=>{
     let prevUpdateKey = "";
     let currentUpdateKey = ""; 
     let activeChatInLayoutTitle = "";
+    let isReady = true;
     
     prevUpdateKey = await waitElement(S__MESSAGES_LAYOUT_UPDATE_KEY, 1000).then((ele)=>ele?.parentNode.innerHTML).catch(()=>"");
 
@@ -680,7 +688,14 @@
     // TODO: Добавить логирование, частоты вызовав каждого из методов
     let res = await runEventAsUser({type: "nativeClick", selector: anchorSelector});
     if (!res?.ok) {
-      res = await runEventAsUser({type: "nativeNavigateByAnchor", selector: anchorSelector});
+      // TODO: Данный способ перехода на страницу чата завернут в проверку на количество попыток,
+      //    так как при вызове nativeNavigateByAnchor, стало фокусироваться поисковое поле вода,
+      //    при этом если не вовсе вызывать nativeNavigateByAnchor то для верски ТГ расположенной на https://web.telegram.org/k/
+      //    никаких проблем с редиректом не будет
+      //    то есть планируется использовать данный ниже вызов только в экстренных случаях 
+      if (attempt > 3) {
+        res = await runEventAsUser({type: "nativeNavigateByAnchor", selector: anchorSelector});
+      }
     }
 
     // Этот фэлбек, в отличии от гипотезы выше, обязательный
@@ -694,33 +709,44 @@
       } catch(e){}
     }
 
-    let isReady = true;
-    currentUpdateKey = await waitElement(S__MESSAGES_LAYOUT_UPDATE_KEY, 8000).then((ele)=>ele?.parentNode.innerHTML).catch(()=>null);
-    activeChatInLayoutTitle = document.querySelector(S__MESSAGES_LAYOUT_CHAT_TITLE).innerText;
-    isReady = currentUpdateKey !== prevUpdateKey;
+      currentUpdateKey = await waitElement(S__MESSAGES_LAYOUT_UPDATE_KEY, 8000)
+        .then(ele => ele?.parentNode.innerHTML)
+        .catch(() => null);
 
-    if (!isReady && anchorChatTitle !== activeChatInLayoutTitle) {
-      
-      // В данном случае делается отступ
-      //    так как необходимо подождать пока анимация перехода между чатов закончится,
-      //    * Время анимации лежит в var(--transition-standard-out) и равно значению 0.25s
-      await new Promise(res => setTimeout(res, 250 + 50));
-      const closeBtn = await waitElement(S__CLOSE_CURRENT_CHAT_BTN, 8000).catch(() => null);
-      
-      prevUpdateKey = await waitElement(S__MESSAGES_LAYOUT_UPDATE_KEY, 1000).then((ele)=>ele?.parentNode.innerHTML).catch(()=>"");
-      if (!!closeBtn) {
-        await runEventAsUser({type: "nativeClick", selector: S__CLOSE_CURRENT_CHAT_BTN});
+      activeChatInLayoutTitle = document.querySelector(S__MESSAGES_LAYOUT_CHAT_TITLE)?.innerText;
+      isReady = currentUpdateKey !== prevUpdateKey;
+
+      if (!isReady && anchorChatTitle !== activeChatInLayoutTitle) {
+        // В данном случае делается отступ
+        //    так как необходимо подождать пока анимация перехода между чатов закончится,
+        //    * Время анимации лежит в var(--transition-standard-out) и равно значению 0.25s
+        await new Promise(res => setTimeout(res, 250 + 50));
+
+        const closeBtn = await waitElement(S__CLOSE_CURRENT_CHAT_BTN, 8000).catch(() => null);
+        prevUpdateKey = await waitElement(S__MESSAGES_LAYOUT_UPDATE_KEY, 1000)
+          .then(ele => ele?.parentNode.innerHTML)
+          .catch(() => "");
+
+        if (closeBtn) {
+          await runEventAsUser({type: "nativeClick", selector: S__CLOSE_CURRENT_CHAT_BTN});
+        }
       }
-    }
 
-    currentUpdateKey = await waitElement(S__MESSAGES_LAYOUT_UPDATE_KEY, 8000).then((ele)=>ele?.parentNode.innerHTML).catch(()=>null);
-    activeChatInLayoutTitle = document.querySelector(S__MESSAGES_LAYOUT_CHAT_TITLE).innerText;
-    isReady = currentUpdateKey === prevUpdateKey && anchorChatTitle !== activeChatInLayoutTitle;
+      currentUpdateKey = await waitElement(S__MESSAGES_LAYOUT_UPDATE_KEY, 8000)
+        .then(ele => ele?.parentNode.innerHTML)
+        .catch(() => null);
 
-    if (!isReady) {
-      // NEED RERUN 
-    }
+      activeChatInLayoutTitle = document.querySelector(S__MESSAGES_LAYOUT_CHAT_TITLE)?.innerText;
+      isReady = currentUpdateKey === prevUpdateKey && anchorChatTitle !== activeChatInLayoutTitle;
 
+      if (!isReady && attempt < maxAttempts) {
+        return tryOpenChat(attempt + 1);
+      }
+
+      return isReady;
+    };
+
+    await tryOpenChat();
 
 
     /* ------------------
@@ -827,6 +853,7 @@
             if (isVisible) {
               ele.classList.add(CN__is_MARKED_MEDIA);
               await presentMedia(type, selsGroup, ele, recalcPosFunc);
+              // TODO: Вызвать recalcPosFunc повторно
               lastTime = performance.now();
             }
           }
