@@ -3,6 +3,13 @@
   //      когда несколько не продемонстрированных *(запущенных проигрываться и.т.д...)
   //      медиа файлов видны во вьюпорте одновременно,
   //    который так, что первыми демонстрируются самые верхние элементы, хотя должно быть наоборот
+  // TODO: Добавить выравнивание скролл области по верхнему краю медиа *(getBounderyRect().top)
+  //    когда в чате начинается/завершается проигрывание,
+  //    то есть когда область просмотра списка сообщений, скрываться появлением сверху тулбара-проигрывателя медиа 
+  // TODO: Разблокировать левый сайдбар с чатами,
+  //    для возможности пользователю прекращать запись *(или останавливать) текущего чата,
+  //    путем перехода на другой чат
+  //    *При этом отображать пользователю конфирм оверлей с соответствующей информацией
 
   console.log("DEBUG");
   
@@ -14,7 +21,7 @@
   //    элементы массивов под одним общим индексом это селекторы для одной общей версии верски ТГ   
 
   // В данном селекторе необходимо указывать тот элемент который бы содержал в себе все карточки чатов,
-  //    включая те которые находяться в других папках
+  //    включая те которые находятся в других папках
   const S__CHATS_CARDS_CONTAINER = [
     "#LeftColumn, #column-left",
     ".chatlist",
@@ -70,7 +77,7 @@
     "": "1.5",
     "": "2",
   }
-  // В данной карте должны указываться непосредсвенно сами сообщения
+  // В данной карте должны указываться непосредственно сами сообщения
   //    то есть не должно быть такого,
   //    что у сообщения кружочка будет селектор на его cover, а у гс на его duration
   const SPECIAL_MESSAGES_SELECTORS = {
@@ -158,7 +165,7 @@
   })();
 
   // Данный метод не будет работать без инжектирования скрипта INJECTED_EMULATIONS_SCRIPT_PATH
-  //    сделаного выше в функции injectScript
+  //    сделанного выше в функции injectScript
   const runEventAsUser = (cmd/*: {type: ("nativeClick" | "nativeNavigateByAnchor"), selector: string}*/)/*: Promise<{ok: boolean, reason: string}>*/ => {
     return new Promise((resolve) => {
       const id = Math.random().toString(36).slice(2);
@@ -185,7 +192,7 @@
   // Данный метод ожидания загрузки содержимого тг реализован костыльно, но более устойчивый,
   //    так как использовать наблюдатель за скрытием скелетонов
   //    или прицеплять слушатель запросов требовало бы
-  //    постоянного обновлениясвоего кода для соответсвия актуальному поведению и Api    
+  //    постоянного обновлениясвоего кода для соответсвия актуальному поведению и API
   const waitElement = (selector/*: string*/, timeout/*: NonNulable<Parameters<typeof setTimeout>[1]>*/ = 20000)/*: {ok: boolean, reason: string} */ => {
     return new Promise((resolve, reject)=>{
       const targetEle = document.querySelector(selector);
@@ -210,7 +217,7 @@
     });
   }
 
-  // Данный метод "транскрептированое" чатом решением из:
+  // Данный метод "транскрибированное" чатом решением из:
   //    https://stackoverflow.com/questions/2068272/getting-a-jquery-selector-for-an-element/32218234#32218234
   const getUniqueSelector = (el/*: HTMLElement*/)/*: string*/ => {
     if (!el) return '';
@@ -460,6 +467,7 @@
     let safeScreen = document.body.querySelector(`.${CL__INJECTED_SAFE_SCREEN}`);
 
     if (!safeScreen) {
+      // Закомментированный код *(js + css) ниже предназначен для "открытия" левого сайдбара с чатами
       // const chatHeaderRect = document.querySelector(S__CHAT_HEADER)?.getBoundingClientRect() || {top: 0, height: 0, left: 0, width: 0};
       // const chatHeaderMostLeftedChildRect = document.querySelector(S__CHAT_HEADER_MOST_LEFTED_CHILD)?.getBoundingClientRect() || {top: 0, height: 0, left: 0, width: 0};
       // top: ${chatHeaderRect.top + chatHeaderRect.height}px;
@@ -589,7 +597,7 @@
 
     let btn;
     if (menuEle.querySelector("& > *[role='menuitem']")) {
-      // TODO: Удалить иконку кнопки и посмотреть не сьедет ли верска
+      // TODO: Удалить иконку кнопки и посмотреть не съедет ли верска
       // Кнопка выглядит так:
       /*
           <div role="menuitem" tabindex="0" :class="`MenuItem compact ${CL__INJECTED_BTN}`">
@@ -599,7 +607,7 @@
       */
       // Создана она по подобию остальных кнопок в меню
       //    *При этом не создаётся копированием,
-      //        так как на момент написания коментария доступа к необходимой верске нет
+      //        так как на момент написания комментария доступа к необходимой верске нет
 
       btn = document.createElement("div");
       btn.setAttribute("role", "menuitem")
@@ -615,7 +623,7 @@
       */
       btn = menuEle.children[0].cloneNode(true);
       // Разделение по подобному регулярному вырожению делается, так как: 
-      //    1) Известно наверника, что текст начинается с заглавной буквы
+      //    1) Известно наверняка, что текст начинается с заглавной буквы
       //    2) Известно, что может быть, а может и не быть наличие отступа 
       const [icon, text] = btn.innerText.split(/[\n]{0,}[A-ZА-Я]/);
       btn.innerHTML = btn.innerHTML.replace(icon, " ");
@@ -694,7 +702,7 @@
     try {
       const txt = ele.innerText || "";
       const playbackRateTxt = playbackRateBtn?.innerText || "";
-      // Регулярное вырожение /(?:(\d+):)?(\d{1,2})$/ было заменено на /(?:(\d+):)?(\d{1,2})/
+      // Регулярное выражение /(?:(\d+):)?(\d{1,2})$/ было заменено на /(?:(\d+):)?(\d{1,2})/
       //    так как в некоторых верстках ТГ содержимое txt может иметь символ иконку
       const m = txt.trim().match(/(?:(\d+):)?(\d{1,2})/);
       const rate = playbackRateTxt.length
@@ -712,7 +720,7 @@
   }
   const presentMedia = async (type, group, ele, recalcUiFunc)=>{
     // TODO: Добавить обработку кейса когда прежде чем продемонстрировать медиа (в основном видео или фото), 
-    //    по нему необходимо кликну для загрузки *(такое происходит когда в настройках отключена авто-загрузка) 
+    //    по нему необходимо кликнуть для загрузки *(такое происходит когда в настройках отключена авто-загрузка) 
     if (type === "image") {
       const containers = [].slice.call(ele.querySelectorAll(group.anyTypeClickableMediaContainer));
       const timeDelta = [];
@@ -837,39 +845,39 @@
 
     
     const tryOpenChat = async (attempt = 1)=>{
-    let prevUpdateKey = "";
-    let currentUpdateKey = ""; 
-    let activeChatInLayoutTitle = "";
-    let isReady = true;
-    
-    prevUpdateKey = await waitElement(S__MESSAGES_LAYOUT_UPDATE_KEY, 1000).then((ele)=>ele?.parentNode.innerHTML).catch(()=>"");
+      let prevUpdateKey = "";
+      let currentUpdateKey = ""; 
+      let activeChatInLayoutTitle = "";
+      let isReady = true;
+      
+      prevUpdateKey = await waitElement(S__MESSAGES_LAYOUT_UPDATE_KEY, 1000).then((ele)=>ele?.parentNode.innerHTML).catch(()=>"");
 
-    // В данном случае происходит два клика просто с целью проверки гипотезы о том,
-    //    что вызов runEventAsUser с type == "nativeNavigateByAnchor"
-    //    можно заменить на вызов с type == "nativeClick"
-    // TODO: Добавить логирование, частоты вызовав каждого из методов
-    let res = await runEventAsUser({type: "nativeClick", selector: anchorSelector});
-    if (!res?.ok) {
-      // TODO: Данный способ перехода на страницу чата завернут в проверку на количество попыток,
-      //    так как при вызове nativeNavigateByAnchor, стало фокусироваться поисковое поле вода,
-      //    при этом если не вовсе вызывать nativeNavigateByAnchor то для верски ТГ расположенной на https://web.telegram.org/k/
-      //    никаких проблем с редиректом не будет
-      //    то есть планируется использовать данный ниже вызов только в экстренных случаях 
-      if (attempt > 3) {
-        res = await runEventAsUser({type: "nativeNavigateByAnchor", selector: anchorSelector});
-      }
-    }
-
-    // Этот фэлбек, в отличии от гипотезы выше, обязательный
-    //    Используя ExtensionApi *(chrome.tabs.update) можно, в обход ограничений, сменить hash d URL
-    if (!res?.ok) {
-      try {
-        const href = anchor.getAttribute && anchor.getAttribute("href");
-        if (href) {
-          chrome.runtime.sendMessage({cmd: "navigateTo", href});
+      // В данном случае происходит два клика просто с целью проверки гипотезы о том,
+      //    что вызов runEventAsUser с type == "nativeNavigateByAnchor"
+      //    можно заменить на вызов с type == "nativeClick"
+      // TODO: Добавить логирование, частоты вызовав каждого из методов
+      let res = await runEventAsUser({type: "nativeClick", selector: anchorSelector});
+      if (!res?.ok) {
+        // TODO: Данный способ перехода на страницу чата завернут в проверку на количество попыток,
+        //    так как при вызове nativeNavigateByAnchor, стало фокусироваться поисковое поле вода,
+        //    при этом если не вовсе вызывать nativeNavigateByAnchor то для верски ТГ расположенной на https://web.telegram.org/k/
+        //    никаких проблем с редиректом не будет
+        //    то есть планируется использовать данный ниже вызов только в экстренных случаях 
+        if (attempt > 3) {
+          res = await runEventAsUser({type: "nativeNavigateByAnchor", selector: anchorSelector});
         }
-      } catch(e){}
-    }
+      }
+
+      // Этот фэлбек, в отличии от гипотезы выше, обязательный
+      //    Используя ExtensionApi *(chrome.tabs.update) можно, в обход ограничений, сменить hash d URL
+      if (!res?.ok) {
+        try {
+          const href = anchor.getAttribute && anchor.getAttribute("href");
+          if (href) {
+            chrome.runtime.sendMessage({cmd: "navigateTo", href});
+          }
+        } catch(e){}
+      }
 
       currentUpdateKey = await waitElement(S__MESSAGES_LAYOUT_UPDATE_KEY, 8000)
         .then(ele => ele?.parentNode.innerHTML)
