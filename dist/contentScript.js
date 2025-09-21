@@ -1,4 +1,8 @@
 (async function(){
+  // TODO: Добавить баг-фикс для кейса, 
+  //      когда несколько не продемонстрированных *(запущенных проигрываться и.т.д...)
+  //      медиа файлов видны во вьюпорте одновременно,
+  //    который так, что первыми демонстрируются самые верхние элементы, хотя должно быть наоборот 
   console.log("DEBUG");
   
 
@@ -24,68 +28,81 @@
   ].join(", ");
   const S__MESSAGES_LAYOUT_UPDATE_KEY = [
     ".messages-layout .MiddleHeader .ChatInfo .Avatar:has(~ .info .status:not(&.DotAnimation))",
-    ".chat-info .user-title"
+    ".chat-info .user-title, .chat-info .peer-title"
   ].join(", ");
   const S__MESSAGES_MOST_RELATIVE_SCROLLABLE_CONTAINER = [
     ".messages-layout .MessageList.custom-scroll",
     "#column-center .chat.active .scrollable"
   ].join(", ");
   const S__CHAT_HEADER = [
-    "#column-center .chat.active .chat-info-container"
+    "#column-center .chat.active .sidebar-header"
   ].join(", ");
+  // Данный массив селекторов должен указывать на последний завернутый элемент-ребёнка списка всех сообщений,
+  //    то есть селектор должен указывать на элемент по типу "children[n][....]"
+  // *При этом поиск по селектору будет начинаться с "querySelector(S__MESSAGES_MOST_RELATIVE_SCROLLABLE_CONTAINER)"
+  const S__CHAT_ANY_MESSAGE = [
+    "",
+    "[data-peer-id][data-mid].bubble",
+  ];
   // В данной карте должны указываться непосредсвенно сами сообщения
   //    то есть не должно быть такого,
-  //    что у сообщения кружочка будет селектор на его cover, а у гс на его duration 
+  //    что у сообщения кружочка будет селектор на его cover, а у гс на его duration
   const SPECIAL_MESSAGES_SELECTORS = {
-    "round": {
-      curr: [
-        ".message-content:has(.message-media-duration)",
-        ".media-container:has(.media-round)"
-      ].join(", "),
-      claimPlayEle: [
-        "canvas"
-      ].join(", "),
-      dur: [
-        ".video-time"
-      ].join(", "),
-      video: [
-        "video"
-      ].join(", "),
-      canvas: [
-        "canvas"
-      ].join(", "),
-    },
     "image": {
       curr: [
-        ".message-content:has(.message-media-duration)",
-        "*[data-peer-id]:has(img):not(:has(.media-round))" //.media-container
+        `${S__CHAT_ANY_MESSAGE[1]}:has(.media-container:not(.reply-media):not(.webpage-preview) img, .media-container:not(.reply-media):not(.webpage-preview) canvas):not(:has(.media-round))`,
       ].join(", "),
-      claimOpenEle: [
-        "img"
+      anyTypeClickableMediaContainer: [
+        "*[class*='-container']"
       ].join(", "),
-      claimCloseBtn: [
-        ".media-viewer-buttons >:nth-last-child(1)"
-      ].join(", "),
-      img: [
-        "img"
-      ].join(", "),
-      canvas: [
+      notReadyForPresentTypeChecker: [
         "canvas"
+      ],
+      readyForPresentTypeChecker: [
+        "img"
+      ],
+      claimCloseViewerBtn: [
+        ".media-viewer-buttons > *:nth-last-child(1)"
       ].join(", "),
     },
     "audio": {
       curr: [
-        '.message-content:has(.voice-duration)',
-        ".message .audio"
+        `${S__CHAT_ANY_MESSAGE[1]}:has(.audio):has(.audio-toggle):not(:has(.media-container))`
       ].join(", "),
+      notReadyForPresentTypeChecker: [
+        ".audio-download"
+      ],
+      readyForPresentTypeChecker: [
+        `${S__CHAT_ANY_MESSAGE[1]}:not(:has(.audio-download))`
+      ],
       claimPlayBtn: [
         ".audio-toggle"
       ].join(", "),
-      dur: [
-        ".audio-time"
+      claimStopGlobalCurrentAudio: [
+        ".pinned-audio-wrapper .pinned-audio-ico"
       ].join(", "),
-      audio: [
-        "audio-element",
+      dur: [
+        "*[class*='-time']"
+      ].join(", "),
+    },
+    "round": {
+      curr: [
+        `${S__CHAT_ANY_MESSAGE[1]}:has(.media-container):has(.media-round)`
+      ].join(", "),
+      notReadyForPresentTypeChecker: [
+        "video:not(*[src])"
+      ],
+      readyForPresentTypeChecker: [
+        "video[src]"
+      ],
+      claimPlayBtn: [
+        "canvas"
+      ].join(", "),
+      claimStopGlobalCurrentAudio: [
+        ".pinned-audio-wrapper .pinned-audio-ico"
+      ].join(", "),
+      dur: [
+        "*[class*='-time']"
       ].join(", "),
     },
   };
@@ -449,7 +466,7 @@
     btn.classList.add(CL__INJECTED_BTN);
     btn.addEventListener("click", async (e) => {
       e.stopPropagation();
-      await startScreencastFlow(cardEle);
+      startScreencastFlow(cardEle);
 
       // Закрытие необходимо, так как периодически меню не закрывается после клике по кнопке 
       try { menuEle.remove(); } catch(err){}
@@ -531,30 +548,77 @@
     // fallback pause
     return 1500;
   }
-  const onMediaGet = async (type, group, ele)=>{
-    if (type === "round") {
-      console.log("onMediaGet", {type, group, ele});
-      // ele.querySelector(group.video);
-      const playBtnSelector = getUniqueSelector(ele.querySelector(group.claimPlayEle));
-      const delay = await onMediaEncountered(ele.querySelector(group.dur));
-      await runEventAsUser({type: "nativeClick", selector: playBtnSelector});
-      await new Promise(res=>setTimeout(res, delay + 2000 * 2));
+  const presentMedia = async (type, group, ele)=>{
+    if (type === "image") {
+      const containers = [].slice.call(ele.querySelectorAll(group.anyTypeClickableMediaContainer));
+      const timeDelta = [];
+      for (const imgPlace of containers) {
+        if (!!imgPlace.querySelector(group.notReadyForPresentTypeChecker) || !!imgPlace.closest(group.notReadyForPresentTypeChecker)?.isEqualNode(imgPlace)) {
+          const readyForPresentSelector = ele.querySelector(group.readyForPresentTypeChecker);
+          await waitElement(readyForPresentSelector, 16000).catch(() => null);
+        }
+        if ( !(0 in timeDelta) ) {
+          timeDelta[0] = performance.now();
+        }
+        await runEventAsUser({type: "nativeClick", selector: getUniqueSelector(imgPlace.children[0])});
 
-    } else if (type === "image") {
-      // Данные ниже вызовы "await new Promise((res)=>setTimeout(res, 2000));"
-      //    это костыльный и простой вариант ожидания отработки обработчиков на события кликов от самого ТГ 
-      const clickableEleSelector = getUniqueSelector(ele.querySelector(group.claimOpenEle));
-      await runEventAsUser({type: "nativeClick", selector: clickableEleSelector});
-      await new Promise((res)=>setTimeout(res, 2000));
+        await waitElement(group.claimCloseViewerBtn, 8000).catch(() => null);
+        if ( !(1 in timeDelta) ) {
+          timeDelta[1] = performance.now();
+        }
+        await runEventAsUser({type: "nativeClick", selector: group.claimCloseViewerBtn});
 
-      const closeBtnSelector = getUniqueSelector(document.body.querySelector(group.claimCloseBtn));
-      await runEventAsUser({type: "nativeClick", selector: closeBtnSelector});
-      await new Promise((res)=>setTimeout(res, 2000));
+        await new Promise((res) => setTimeout(res, timeDelta[1] - timeDelta[0] + 2000));
+      }
+
+      // Данный вызов происходит, так как вызов "nativeClick" в цикле выше,
+      //    хоть и закрывает viewport, с последним viewport этого не происходит,
+      //    особенно в случае с альбомами 
+      await runEventAsUser({type: "nativeClick", selector: group.claimCloseViewerBtn});
+
+
     } else if (type === "audio") {
-      const playBtnSelector = getUniqueSelector(ele.querySelector(group.claimPlayBtn));
-      const delay = await onMediaEncountered(ele.querySelector(group.dur));
-      await runEventAsUser({type: "nativeClick", selector: playBtnSelector});
-      await new Promise(res=>setTimeout(res, delay + 2000 * 2));
+      if (!!ele.querySelector(group.notReadyForPresentTypeChecker) || !!ele.closest(group.notReadyForPresentTypeChecker)?.isEqualNode(ele)) {
+        const readyForPresentSelector = ele.querySelector(group.readyForPresentTypeChecker);
+        await waitElement(readyForPresentSelector, 16000).catch(() => null);
+      }
+      const toogleAudioBtnSelector = getUniqueSelector(ele.querySelector(group.claimPlayBtn));
+      const audioDur = await onMediaEncountered(ele.querySelector(group.dur));
+      await runEventAsUser({type: "nativeClick", selector: toogleAudioBtnSelector});
+
+      // В данном случае ко времени ожидания добавляется настолько маленький отступ
+      //    *(в сравнении с другими, как например с картинкой),
+      //    так как, желательно, чтобы во время записи медиа не проигрывались по несколько раз
+      // *Но замечу, что добавочное время не должно быть меньше полусекунды,
+      //    так как основное время берется из UI в котором, время округляется в меньшую сторону
+      await new Promise(res=>setTimeout(res, audioDur + 500));
+
+      // Данный клик необходим для остановки проигрывания следующего по дате, медиа,
+      //    что позволяет не проигрывать медиа по несколько раз
+      await runEventAsUser({type: "nativeClick", selector: group.claimStopGlobalCurrentAudio});
+
+
+    } else if (type === "round") {
+      if (!!ele.querySelector(group.notReadyForPresentTypeChecker) || !!ele.closest(group.notReadyForPresentTypeChecker)?.isEqualNode(ele)) {
+        const readyForPresentSelector = ele.querySelector(group.readyForPresentTypeChecker);
+        await waitElement(readyForPresentSelector, 16000).catch(() => null);
+      }
+      const toogleAudioBtnSelector = getUniqueSelector(ele.querySelector(group.claimPlayBtn));
+      const audioDur = await onMediaEncountered(ele.querySelector(group.dur));
+      await runEventAsUser({type: "nativeClick", selector: toogleAudioBtnSelector});
+
+      // В данном случае ко времени ожидания добавляется настолько маленький отступ
+      //    *(в сравнении с другими, как например с картинкой),
+      //    так как, желательно, чтобы во время записи медиа не проигрывались по несколько раз
+      // *Но замечу, что добавочное время не должно быть меньше полусекунды,
+      //    так как основное время берется из UI в котором, время округляется в меньшую сторону
+      await new Promise(res=>setTimeout(res, audioDur + 500));
+
+      // Данный клик необходим для остановки проигрывания следующего по дате, медиа,
+      //    что позволяет не проигрывать медиа по несколько раз
+      await runEventAsUser({type: "nativeClick", selector: group.claimStopGlobalCurrentAudio});
+
+
     }
   }
   /* ------------------
@@ -658,11 +722,7 @@
 
     // Данная функция вызывается при достижении конца для скроллинга
     //    Её булевый ответ означает continue?
-    const atScrollEndHook = ()=>{
-      // пример: спросим API или локальную логику — тут просто возвращаем false (прекратить)
-      // Вы можете заменить на любую логику: показать UI, запросить сервер и т.п.
-      return false;
-    }
+    const atScrollEndHook = ()=>{return false;}
 
     const doScroll = async ()=>{
       // Cкроллинг идёт снизу вверх,
@@ -702,7 +762,7 @@
             
             if (isVisible) {
               ele.classList.add(CN__is_MARKED_MEDIA);
-              await onMediaGet(type, selsGroup, ele);
+              await presentMedia(type, selsGroup, ele);
               lastTime = performance.now();
             }
           }
@@ -735,7 +795,7 @@
     switchLoaderVis(true);
     if (pageRecording) {
       pageRecording.mediaRecorder.stop();
-      // подождём последний ondataavailable
+      // Подождём последний ondataavailable
       await new Promise(r => setTimeout(r, 700));
       const blob = new Blob(pageRecording.recordedBlobs, { type: 'video/webm' });
       const url = URL.createObjectURL(blob);
@@ -748,7 +808,7 @@
       setTimeout(() => URL.revokeObjectURL(url), 10000);
       pageRecording.stream.getTracks().forEach(t => t.stop());
     } else {
-      // если был запущен background/offscreen-режим (вариант B), отправим команду остановить запись
+      // Если был запущен background/offscreen-режим (вариант B), отправим команду остановить запись
       await new Promise(resolve =>
         chrome.runtime.sendMessage({ cmd: 'stopCapture' }, res => resolve(res))
       );
