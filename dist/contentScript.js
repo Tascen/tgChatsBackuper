@@ -35,6 +35,10 @@
     // ".messages-layout .MiddleHeader .ChatInfo .Avatar:has(~ .info .status:not(&.DotAnimation))",
     "#column-center .chat.active .chat-info .peer-title"
   ].join(", ");
+  const S__CHAT_CONTAINER_HAS_TWO_CAHT_TABS_CHECKER = [
+    // "",
+    "#column-center .chats-container > *:nth-child(2)"
+  ].join(", ");
   const S__CLOSE_CURRENT_CHAT_BTN = [
     // "",
     "#column-center .chat.active .chat-info-container *[class*='close-button']"
@@ -50,6 +54,9 @@
   const S__CHAT_HEADER = [
     "#column-center .chat.active .sidebar-header"
   ].join(", ");
+  const S__CHAT_HEADER_MOST_LEFTED_CHILD = [
+    "#column-center .chat.active .sidebar-header .chat-utils > *:nth-last-child(1)"
+  ].join(", ");
   // Данный массив селекторов должен указывать на последний завернутый элемент-ребёнка списка всех сообщений,
   //    то есть селектор должен указывать на элемент по типу "children[n][....]"
   // *При этом поиск по селектору будет начинаться с "querySelector(S__MESSAGES_MOST_RELATIVE_SCROLLABLE_CONTAINER)"
@@ -57,6 +64,12 @@
     "",
     "[data-peer-id][data-mid].bubble",
   ];
+  const PLAYBACK_RATE_ICONS_MAP = {
+    "": "0.5",
+    "": "1",
+    "": "1.5",
+    "": "2",
+  }
   // В данной карте должны указываться непосредсвенно сами сообщения
   //    то есть не должно быть такого,
   //    что у сообщения кружочка будет селектор на его cover, а у гс на его duration
@@ -66,7 +79,7 @@
         `${S__CHAT_ANY_MESSAGE[1]}:has(.media-container:not(.reply-media):not(.webpage-preview) img, .media-container:not(.reply-media):not(.webpage-preview) canvas):not(:has(.media-round))`,
       ].join(", "),
       anyTypeClickableMediaContainer: [
-        "*[class*='-container']"
+        ".media-container"
       ].join(", "),
       notReadyForPresentTypeChecker: [
         "canvas"
@@ -91,6 +104,9 @@
       claimPlayBtn: [
         ".audio-toggle"
       ].join(", "),
+      globalPlaybackRateBtn: [
+        ".pinned-audio-wrapper .btn-menu-toggle:has(> .playback-rate-menu) > *:not(.btn-menu)"
+      ].join(", "),
       claimStopGlobalCurrentAudio: [
         ".pinned-audio-wrapper .pinned-audio-ico"
       ].join(", "),
@@ -111,6 +127,9 @@
       claimPlayBtn: [
         "canvas"
       ].join(", "),
+      globalPlaybackRateBtn: [
+        ".pinned-audio-wrapper .btn-menu-toggle:has(> .playback-rate-menu) > *:not(.btn-menu)"
+      ].join(", "),
       claimStopGlobalCurrentAudio: [
         ".pinned-audio-wrapper .pinned-audio-ico"
       ].join(", "),
@@ -123,7 +142,9 @@
   const CL__INJECTED_BTN = "__tgchba__start_screan_cast_btn";
   const CL__INJECTED_CONTROL = "__tgchba__screan_cast_control";
   const CL__INJECTED_LOADER_SPINNER = "__tgchba__screan_cast_res_loader_spinner";
+  const CL__INJECTED_SAFE_SCREEN = "__tgchba__safe_screan";
   const CN__IS_SHOW = "is-show";
+  const CN__IS_ACTIVE = "is-active";
   const CN__is_MARKED_MEDIA = "is-markered_media";
 
   
@@ -216,7 +237,7 @@
 
 
   // Код ниже хотя и разделён на блоки, но модульным не является,
-  //    то есть он слишком связный  
+  //    то есть он слишком связный
 
   /* ------------------
     START: Функции для предоставления пользователю UI
@@ -236,13 +257,14 @@
 
     if (!spinner) {
       const chatHeaderRect = document.querySelector(S__CHAT_HEADER)?.getBoundingClientRect() || {top: 0, height: 0, left: 0, width: 0};
-      
+      const chatHeaderMostLeftedChildRect = document.querySelector(S__CHAT_HEADER_MOST_LEFTED_CHILD)?.getBoundingClientRect() || {top: 0, height: 0, left: 0, width: 0};
+
       const style = document.createElement("style");
       style.innerHTML = `
         .${CL__INJECTED_LOADER_SPINNER} {
           position: fixed;
           top: calc(${chatHeaderRect.top + chatHeaderRect.height}px + 1rem);
-          left: calc(${chatHeaderRect.left + chatHeaderRect.width}px - 1.5rem);
+          left: calc(${chatHeaderMostLeftedChildRect.left + chatHeaderMostLeftedChildRect.width}px);
           transform: translateX(-100%);
 
           width: var(--chat-input-size, 3.375rem);
@@ -300,8 +322,9 @@
       switchVis: (isVis)=>spinner.classList[isVis ? "add" : "remove"](CN__IS_SHOW),
       recalcPos: ()=>{
         const chatHeaderRect = document.querySelector(S__CHAT_HEADER)?.getBoundingClientRect() || {top: 0, height: 0, left: 0, width: 0};
+        const chatHeaderMostLeftedChildRect = document.querySelector(S__CHAT_HEADER_MOST_LEFTED_CHILD)?.getBoundingClientRect() || {top: 0, height: 0, left: 0, width: 0};
         spinner.style.top = `calc(${chatHeaderRect.top + chatHeaderRect.height}px + 1rem)`;
-        spinner.style.left = `calc(${chatHeaderRect.left + chatHeaderRect.width}px - 1.5rem)`;
+        spinner.style.left = `calc(${chatHeaderMostLeftedChildRect.left + chatHeaderMostLeftedChildRect.width}px - 1.5rem)`;
       }
     };
   }
@@ -310,13 +333,14 @@
 
     if (!control) {
       const chatHeaderRect = document.querySelector(S__CHAT_HEADER)?.getBoundingClientRect() || {top: 0, height: 0, left: 0, width: 0};
-      
+      const chatHeaderMostLeftedChildRect = document.querySelector(S__CHAT_HEADER_MOST_LEFTED_CHILD)?.getBoundingClientRect() || {top: 0, height: 0, left: 0, width: 0};
+
       const style = document.createElement("style");
       style.innerHTML = `
         .${CL__INJECTED_CONTROL} {
           position: fixed;
           top: calc(${chatHeaderRect.top + chatHeaderRect.height}px + 1rem);
-          left: calc(${chatHeaderRect.left + chatHeaderRect.width}px - 1.5rem);
+          left: calc(${chatHeaderMostLeftedChildRect.left + chatHeaderMostLeftedChildRect.width}px);
           transform: translateX(-100%);
 
           z-index: 20;
@@ -427,9 +451,118 @@
 
     return ()=>{
       const chatHeaderRect = document.querySelector(S__CHAT_HEADER)?.getBoundingClientRect() || {top: 0, height: 0, left: 0, width: 0};
+      const chatHeaderMostLeftedChildRect = document.querySelector(S__CHAT_HEADER_MOST_LEFTED_CHILD)?.getBoundingClientRect() || {top: 0, height: 0, left: 0, width: 0};
       control.style.top = `calc(${chatHeaderRect.top + chatHeaderRect.height}px + 1rem)`;
-      control.style.left = `calc(${chatHeaderRect.left + chatHeaderRect.width}px - 1.5rem)`;
+      control.style.left = `calc(${chatHeaderMostLeftedChildRect.left + chatHeaderMostLeftedChildRect.width}px - 1.5rem)`;
     }
+  }
+  const setSafeInvisScreen = ()=>{
+    let safeScreen = document.body.querySelector(`.${CL__INJECTED_SAFE_SCREEN}`);
+
+    if (!safeScreen) {
+      // const chatHeaderRect = document.querySelector(S__CHAT_HEADER)?.getBoundingClientRect() || {top: 0, height: 0, left: 0, width: 0};
+      // const chatHeaderMostLeftedChildRect = document.querySelector(S__CHAT_HEADER_MOST_LEFTED_CHILD)?.getBoundingClientRect() || {top: 0, height: 0, left: 0, width: 0};
+      // top: ${chatHeaderRect.top + chatHeaderRect.height}px;
+      // height: calc(100vh - ${chatHeaderRect.top + chatHeaderRect.height}px);
+      // left: ${chatHeaderRect.left}px;
+      // width: ${chatHeaderRect.width}px;
+
+      const style = document.createElement("style");
+      style.innerHTML = `
+        .${CL__INJECTED_SAFE_SCREEN} {
+          position: fixed;
+          top: 0px;
+          width: 100vw;
+          height: 100vh;
+
+          z-index: 15;
+        }
+        .${CL__INJECTED_SAFE_SCREEN}::after {
+          content: "Область недоступна";
+          display: block;
+          position: relative;
+          margin: calc(50vh - 0.65rem);
+          font-size: 1.3rem;
+          line-height: 1.5rem;
+          text-align: center;
+          color: white;
+          text-shadow: -3px 8px 11px black;
+        }
+        .${CL__INJECTED_SAFE_SCREEN}::before {
+          content: "";
+          display: block;
+          position: absolute;
+          width: inherit;
+          height: inherit;
+          background: repeating-linear-gradient(315deg, #af0000ed, #af0000ed 15px, transparent 15px, transparent 35px);
+          /* background-color: #ff00002b; */
+        }
+
+        .${CL__INJECTED_SAFE_SCREEN}:not(.${CN__IS_SHOW}) {
+          display: none;
+        }
+        .${CL__INJECTED_SAFE_SCREEN}.${CN__IS_SHOW} {
+          display: block;
+        }
+
+        .${CL__INJECTED_SAFE_SCREEN}::before {
+          transition: 0.5s opacity ease;
+          animation: __tgchba__blink-stripes 0.7s cubic-bezier(0.16, -0.84, 0.84, 1.58) infinite;
+          animation-duration: 3s;
+        }
+        .${CL__INJECTED_SAFE_SCREEN}::after {
+          transition: 0.25s opacity ease;
+        }
+        .${CL__INJECTED_SAFE_SCREEN}.${CN__IS_SHOW}::before, .${CL__INJECTED_SAFE_SCREEN}.${CN__IS_SHOW}::after {
+          opacity: 0;
+        }
+        .${CL__INJECTED_SAFE_SCREEN}.${CN__IS_SHOW}:active::before, .${CL__INJECTED_SAFE_SCREEN}.${CN__IS_SHOW}.${CN__IS_ACTIVE}::before {
+          opacity: 0.5;
+        }
+        .${CL__INJECTED_SAFE_SCREEN}.${CN__IS_SHOW}:active::after, .${CL__INJECTED_SAFE_SCREEN}.${CN__IS_SHOW}.${CN__IS_ACTIVE}::after {
+          opacity: 1;
+        }
+        @keyframes __tgchba__blink-stripes {
+          0%, 100% {
+            background: repeating-linear-gradient(
+              315deg,
+              #af0000ed,
+              #af0000ed 15px,
+              transparent 15px,
+              transparent 35px
+            );
+          }
+          50% {
+            filter: brightness(0.5);
+            background: repeating-linear-gradient(
+              315deg,
+            #ff0000,
+            #ff0000 15px,
+              transparent 15px,
+              transparent 35px
+            );
+          }
+        }
+      `
+
+      safeScreen = document.createElement("div");
+      safeScreen.classList.add(CL__INJECTED_SAFE_SCREEN);
+
+      let tiemoutId;
+      safeScreen.onclick = ({currentTarget})=>{
+        currentTarget.classList.add(CN__IS_ACTIVE);
+        clearTimeout(tiemoutId);
+        tiemoutId = setTimeout(()=>currentTarget.classList.remove(CN__IS_ACTIVE), 1500)
+      }
+
+      document.head.appendChild(style);
+      document.body.appendChild(safeScreen);
+    }
+
+    safeScreen.classList.add(CN__IS_SHOW);
+    return ()=>{
+      safeScreen.classList.remove(CN__IS_SHOW);
+    };
   }
   /* ------------------
     END: Функции для предоставления пользователю UI
@@ -556,21 +689,26 @@
       *Которая запускает соответствующую US
   -------------------*/
   // Данная функция возвращает длительность паузы в ms
-  const onMediaEncountered = async (ele)=>{
+  let g__playbackRate /*: number*/;
+  const onMediaEncountered = (ele, playbackRateBtn)=>{
     try {
       const txt = ele.innerText || "";
+      const playbackRateTxt = playbackRateBtn?.innerText || "";
       // Регулярное вырожение /(?:(\d+):)?(\d{1,2})$/ было заменено на /(?:(\d+):)?(\d{1,2})/
       //    так как в некоторых верстках ТГ содержимое txt может иметь символ иконку
       const m = txt.trim().match(/(?:(\d+):)?(\d{1,2})/);
+      const rate = playbackRateTxt.length
+        ? (playbackRateTxt.length == 1 || isNaN(Number(playbackRateTxt.slice(0, -1))) ? PLAYBACK_RATE_ICONS_MAP[playbackRateTxt] : playbackRateTxt.slice(0, -1))
+        : 1;
       if (m) {
         const minutes = parseInt(m[1] || "0", 10);
         const seconds = parseInt(m[2] || "0", 10);
         const totalMs = (minutes * 60 + seconds) * 1000;
-        return totalMs + 500;
+        return [(totalMs + 500) / rate, rate];
       }
     } catch(e){}
 
-    return 1500;
+    return [1500, 1];
   }
   const presentMedia = async (type, group, ele, recalcUiFunc)=>{
     // TODO: Добавить обработку кейса когда прежде чем продемонстрировать медиа (в основном видео или фото), 
@@ -609,8 +747,20 @@
         await waitElement(readyForPresentSelector, 16000).catch(() => null);
       }
       const toogleAudioBtnSelector = getUniqueSelector(ele.querySelector(group.claimPlayBtn));
-      const audioDur = await onMediaEncountered(ele.querySelector(group.dur));
-      await runEventAsUser({type: "nativeClick", selector: toogleAudioBtnSelector});
+      
+      let audioDur;
+      if (g__playbackRate !== undefined) {
+        const [_audioDur] = onMediaEncountered(ele.querySelector(group.dur), null);
+        audioDur = _audioDur / g__playbackRate
+        await runEventAsUser({type: "nativeClick", selector: toogleAudioBtnSelector});
+      } else {
+        const startTimePoint = performance.now();
+        await runEventAsUser({type: "nativeClick", selector: toogleAudioBtnSelector});
+        const playbackBtn = await waitElement(group.globalPlaybackRateBtn, 8000).catch(() => null);
+        const [_audioDur, playbackRate] = onMediaEncountered(ele.querySelector(group.dur), playbackBtn);
+        audioDur = _audioDur - (performance.now() - startTimePoint);        
+        g__playbackRate = playbackRate;
+      }
 
       // Вызов обернут recalcUiFunc setTimeout,
       //    так как необходимо подождать пока анимация тулбара закончится,
@@ -634,10 +784,22 @@
         const readyForPresentSelector = ele.querySelector(group.readyForPresentTypeChecker);
         await waitElement(readyForPresentSelector, 16000).catch(() => null);
       }
-      const toogleAudioBtnSelector = getUniqueSelector(ele.querySelector(group.claimPlayBtn));
-      const audioDur = await onMediaEncountered(ele.querySelector(group.dur));
-      await runEventAsUser({type: "nativeClick", selector: toogleAudioBtnSelector});
+      const toogleBtnSelector = getUniqueSelector(ele.querySelector(group.claimPlayBtn));
       
+      let roundDur;
+      if (g__playbackRate !== undefined) {
+        const [_roundDur] = onMediaEncountered(ele.querySelector(group.dur), null);
+        roundDur = _roundDur / g__playbackRate
+        await runEventAsUser({type: "nativeClick", selector: toogleBtnSelector});
+      } else {
+        const startTimePoint = performance.now();
+        await runEventAsUser({type: "nativeClick", selector: toogleBtnSelector});
+        const playbackBtn = await waitElement(group.globalPlaybackRateBtn, 8000).catch(() => null);
+        const [_roundDur, playbackRate] = onMediaEncountered(ele.querySelector(group.dur), playbackBtn);
+        roundDur = _roundDur - (performance.now() - startTimePoint);        
+        g__playbackRate = playbackRate;
+      }
+
       // Вызов обернут recalcUiFunc setTimeout,
       //    так как необходимо подождать пока анимация тулбара закончится,
       //    * Время анимации лежит в var(--transition-standard-out) и равно значению 0.25s
@@ -648,7 +810,7 @@
       //    так как, желательно, чтобы во время записи медиа не проигрывались по несколько раз
       // *Но замечу, что добавочное время не должно быть меньше полусекунды,
       //    так как основное время берется из UI в котором, время округляется в меньшую сторону
-      await new Promise(res=>setTimeout(res, audioDur + 500));
+      await new Promise(res=>setTimeout(res, roundDur + 500));
 
       // Данный клик необходим для остановки проигрывания следующего по дате, медиа,
       //    что позволяет не проигрывать медиа по несколько раз
@@ -722,13 +884,17 @@
         //    * Время анимации лежит в var(--transition-standard-out) и равно значению 0.25s
         await new Promise(res => setTimeout(res, 250 + 50));
 
-        const closeBtn = await waitElement(S__CLOSE_CURRENT_CHAT_BTN, 8000).catch(() => null);
-        prevUpdateKey = await waitElement(S__MESSAGES_LAYOUT_UPDATE_KEY, 1000)
-          .then(ele => ele?.parentNode.innerHTML)
-          .catch(() => "");
+        if (!activeChatInLayoutTitle || !document.querySelector(S__CHAT_CONTAINER_HAS_TWO_CAHT_TABS_CHECKER)) {
+          activeChatInLayoutTitle = await waitElement(S__MESSAGES_LAYOUT_CHAT_TITLE, 8000).then((ele)=>ele.innerText).catch(() => "");
+        } else {
+          const closeBtn = await waitElement(S__CLOSE_CURRENT_CHAT_BTN, 8000).catch(() => null);
+          prevUpdateKey = await waitElement(S__MESSAGES_LAYOUT_UPDATE_KEY, 1000)
+            .then(ele => ele?.parentNode.innerHTML)
+            .catch(() => "");
 
-        if (closeBtn) {
-          await runEventAsUser({type: "nativeClick", selector: S__CLOSE_CURRENT_CHAT_BTN});
+          if (closeBtn) {
+            await runEventAsUser({type: "nativeClick", selector: S__CLOSE_CURRENT_CHAT_BTN});
+          }
         }
       }
 
@@ -737,7 +903,7 @@
         .catch(() => null);
 
       activeChatInLayoutTitle = document.querySelector(S__MESSAGES_LAYOUT_CHAT_TITLE)?.innerText;
-      isReady = currentUpdateKey === prevUpdateKey && anchorChatTitle !== activeChatInLayoutTitle;
+      isReady = currentUpdateKey !== prevUpdateKey || anchorChatTitle === activeChatInLayoutTitle;
 
       if (!isReady && attempt < maxAttempts) {
         return tryOpenChat(attempt + 1);
@@ -803,12 +969,17 @@
     // clientHeight = scrollableMsgContainer.clientHeight
     // скорость: скролл расстояния clientHeight за time = clientHeight / 24 -> значит скорость = 24 px/sec
     const speedPxPerSec = 24;
-    const headerOffset = (document.querySelector(S__CHAT_HEADER)?.getBoundingClientRect() || {bottom: document.body.clientHeight * 0.1}).bottom
+    let headerOffset = (document.querySelector(S__CHAT_HEADER)?.getBoundingClientRect() || {bottom: document.body.clientHeight * 0.1}).bottom
 
     let stopRequestedRef = {current: false};
     const loader = createLoader();
     const recalcControlPos = showControl(stopRequestedRef, pageRecording);
-    const recalcPosFunc = ()=>{recalcControlPos(); loader.recalcPos()};
+    const hideInvisScreen = setSafeInvisScreen();
+    const recalcPosFunc = ()=>{
+      chatHeaderRect = document.querySelector(S__CHAT_HEADER)?.getBoundingClientRect();
+      headerOffset = chatHeaderRect.top + chatHeaderRect.height;
+      recalcControlPos(); loader.recalcPos()
+    };
 
     // Данная функция вызывается при достижении конца для скроллинга
     //    Её булевый ответ означает continue?
@@ -852,8 +1023,11 @@
             
             if (isVisible) {
               ele.classList.add(CN__is_MARKED_MEDIA);
+              console.log(ele);
               await presentMedia(type, selsGroup, ele, recalcPosFunc);
-              // TODO: Вызвать recalcPosFunc повторно
+              // Данный вызов recalcPosFunc обернутый в setTimeout, необходим для того,
+              //    чтобы UI был выравнен всегда  
+              setTimeout(recalcPosFunc);
               lastTime = performance.now();
             }
           }
@@ -903,6 +1077,7 @@
       );
     }
     loader.switchVis(false);
+    hideInvisScreen();
     /* ------------------
       START: Завершение записи экрана
     -------------------*/
