@@ -22,13 +22,25 @@
     ".ListItem, .Chat, .chat-item-clickable",
     "chatlist-chat, a[href]"
   ].join(", ");
+  const S__CHAT_CARD_TITLE = [
+    // ".ListItem, .Chat, .chat-item-clickable",
+    "chatlist-chat, a[href] .peer-title"
+  ].join(", ");
   const S__CHAT_CONTEXT_MENU_OPTIONS_PARENT_NODE = [
     ".menu-container:has(> .MenuItem), .menu-container *:has(> .MenuItem)",
     "#page-chats .contextmenu"
   ].join(", ");
+  const S__MESSAGES_LAYOUT_CHAT_TITLE = [
+    // ".messages-layout .MiddleHeader .ChatInfo .Avatar:has(~ .info .status:not(&.DotAnimation))",
+    ".chat.active .chat-info .peer-title"
+  ].join(", ");
+  const S__CLOSE_CURRENT_CHAT_BTN = [
+    // "",
+    ".chat.active .chat-info-container *[class*='close-button']"
+  ].join(", ");
   const S__MESSAGES_LAYOUT_UPDATE_KEY = [
     ".messages-layout .MiddleHeader .ChatInfo .Avatar:has(~ .info .status:not(&.DotAnimation))",
-    ".chat-info .user-title, .chat-info .peer-title"
+    ".chat.active .chat-info .peer-title, .chat.active .chat-info .user-title"
   ].join(", ");
   const S__MESSAGES_MOST_RELATIVE_SCROLLABLE_CONTAINER = [
     ".messages-layout .MessageList.custom-scroll",
@@ -283,7 +295,14 @@
       document.body.appendChild(spinner);
     }
 
-    return (isVis)=>spinner.classList[isVis ? "add" : "remove"](CN__IS_SHOW);
+    return {
+      switchVis: (isVis)=>spinner.classList[isVis ? "add" : "remove"](CN__IS_SHOW),
+      recalcPos: ()=>{
+        const chatHeaderRect = document.querySelector(S__CHAT_HEADER)?.getBoundingClientRect() || {top: 0, height: 0, left: 0, width: 0};
+        spinner.style.top = `calc(${chatHeaderRect.top + chatHeaderRect.height}px + 1rem)`;
+        spinner.style.left = `calc(${chatHeaderRect.left + chatHeaderRect.width}px - 1.5rem)`;
+      }
+    };
   }
   const showControl = (stopRequestedRef, pageRecording)=>{
     let control = document.body.querySelector(`.${CL__INJECTED_CONTROL}`);
@@ -403,7 +422,13 @@
 
     setTimeout(()=>{
       control.classList.add(CN__IS_SHOW);
-    }, 50)
+    }, 50);
+
+    return ()=>{
+      const chatHeaderRect = document.querySelector(S__CHAT_HEADER)?.getBoundingClientRect() || {top: 0, height: 0, left: 0, width: 0};
+      control.style.top = `calc(${chatHeaderRect.top + chatHeaderRect.height}px + 1rem)`;
+      control.style.left = `calc(${chatHeaderRect.left + chatHeaderRect.width}px - 1.5rem)`;
+    }
   }
   /* ------------------
     END: Функции для предоставления пользователю UI
@@ -529,10 +554,8 @@
     START: Предоставление пользователю кнопки "Записать чат"
       *Которая запускает соответствующую US
   -------------------*/
-  // Данная функция возвращает длительность паузы в ms (пример)
+  // Данная функция возвращает длительность паузы в ms
   const onMediaEncountered = async (ele)=>{
-    // Здесь можно прочитать длительность из elem.innerText или вычислить
-    // Пример: парсим mm:ss -> seconds
     try {
       const txt = ele.innerText || "";
       // Регулярное вырожение /(?:(\d+):)?(\d{1,2})$/ было заменено на /(?:(\d+):)?(\d{1,2})/
@@ -542,13 +565,13 @@
         const minutes = parseInt(m[1] || "0", 10);
         const seconds = parseInt(m[2] || "0", 10);
         const totalMs = (minutes * 60 + seconds) * 1000;
-        return totalMs + 500; // добавим 0.5s запас
+        return totalMs + 500;
       }
     } catch(e){}
-    // fallback pause
+
     return 1500;
   }
-  const presentMedia = async (type, group, ele)=>{
+  const presentMedia = async (type, group, ele, recalcUiFunc)=>{
     if (type === "image") {
       const containers = [].slice.call(ele.querySelectorAll(group.anyTypeClickableMediaContainer));
       const timeDelta = [];
@@ -586,6 +609,11 @@
       const audioDur = await onMediaEncountered(ele.querySelector(group.dur));
       await runEventAsUser({type: "nativeClick", selector: toogleAudioBtnSelector});
 
+      // Вызов обернут recalcUiFunc setTimeout,
+      //    так как необходимо подождать пока анимация тулбара закончится,
+      //    * Время анимации лежит в var(--transition-standard-out) и равно значению 0.25s
+      setTimeout(recalcUiFunc, 250 + 50);
+
       // В данном случае ко времени ожидания добавляется настолько маленький отступ
       //    *(в сравнении с другими, как например с картинкой),
       //    так как, желательно, чтобы во время записи медиа не проигрывались по несколько раз
@@ -606,6 +634,11 @@
       const toogleAudioBtnSelector = getUniqueSelector(ele.querySelector(group.claimPlayBtn));
       const audioDur = await onMediaEncountered(ele.querySelector(group.dur));
       await runEventAsUser({type: "nativeClick", selector: toogleAudioBtnSelector});
+      
+      // Вызов обернут recalcUiFunc setTimeout,
+      //    так как необходимо подождать пока анимация тулбара закончится,
+      //    * Время анимации лежит в var(--transition-standard-out) и равно значению 0.25s
+      setTimeout(recalcUiFunc, 250 + 50);
 
       // В данном случае ко времени ожидания добавляется настолько маленький отступ
       //    *(в сравнении с другими, как например с картинкой),
@@ -633,8 +666,13 @@
   -------------------*/
   async function startScreencastFlow(cardEl) {
     const anchor = cardEl.querySelector("a") || cardEl;
+    const anchorChatTitle = cardEl.querySelector(S__CHAT_CARD_TITLE)?.innerText;
     const anchorSelector = getUniqueSelector(anchor);
-    const prevUpdateKey = await waitElement(S__MESSAGES_LAYOUT_UPDATE_KEY, 1000).then((ele)=>ele?.parentNode.innerHTML).catch(()=>"");
+    let prevUpdateKey = "";
+    let currentUpdateKey = ""; 
+    let activeChatInLayoutTitle = "";
+    
+    prevUpdateKey = await waitElement(S__MESSAGES_LAYOUT_UPDATE_KEY, 1000).then((ele)=>ele?.parentNode.innerHTML).catch(()=>"");
 
     // В данном случае происходит два клика просто с целью проверки гипотезы о том,
     //    что вызов runEventAsUser с type == "nativeNavigateByAnchor"
@@ -656,11 +694,34 @@
       } catch(e){}
     }
 
-    const currentUpdateKey = await waitElement(S__MESSAGES_LAYOUT_UPDATE_KEY, 8000).then((ele)=>ele?.parentNode.innerHTML).catch(()=>null);
-    if (!currentUpdateKey && currentUpdateKey !== prevUpdateKey) {
-      console.warn("S__MESSAGES_LAYOUT_UPDATE_KEY 410|304", S__MESSAGES_LAYOUT_UPDATE_KEY);
-      return;
+    let isReady = true;
+    currentUpdateKey = await waitElement(S__MESSAGES_LAYOUT_UPDATE_KEY, 8000).then((ele)=>ele?.parentNode.innerHTML).catch(()=>null);
+    activeChatInLayoutTitle = document.querySelector(S__MESSAGES_LAYOUT_CHAT_TITLE).innerText;
+    isReady = currentUpdateKey !== prevUpdateKey;
+
+    if (!isReady && anchorChatTitle !== activeChatInLayoutTitle) {
+      
+      // В данном случае делается отступ
+      //    так как необходимо подождать пока анимация перехода между чатов закончится,
+      //    * Время анимации лежит в var(--transition-standard-out) и равно значению 0.25s
+      await new Promise(res => setTimeout(res, 250 + 50));
+      const closeBtn = await waitElement(S__CLOSE_CURRENT_CHAT_BTN, 8000).catch(() => null);
+      
+      prevUpdateKey = await waitElement(S__MESSAGES_LAYOUT_UPDATE_KEY, 1000).then((ele)=>ele?.parentNode.innerHTML).catch(()=>"");
+      if (!!closeBtn) {
+        await runEventAsUser({type: "nativeClick", selector: S__CLOSE_CURRENT_CHAT_BTN});
+      }
     }
+
+    currentUpdateKey = await waitElement(S__MESSAGES_LAYOUT_UPDATE_KEY, 8000).then((ele)=>ele?.parentNode.innerHTML).catch(()=>null);
+    activeChatInLayoutTitle = document.querySelector(S__MESSAGES_LAYOUT_CHAT_TITLE).innerText;
+    isReady = currentUpdateKey === prevUpdateKey && anchorChatTitle !== activeChatInLayoutTitle;
+
+    if (!isReady) {
+      // NEED RERUN 
+    }
+
+
 
     /* ------------------
       START: Попытка начать запись экрана
@@ -719,6 +780,9 @@
     const headerOffset = (document.querySelector(S__CHAT_HEADER)?.getBoundingClientRect() || {bottom: document.body.clientHeight * 0.1}).bottom
 
     let stopRequestedRef = {current: false};
+    const loader = createLoader();
+    const recalcControlPos = showControl(stopRequestedRef, pageRecording);
+    const recalcPosFunc = ()=>{recalcControlPos(); loader.recalcPos()};
 
     // Данная функция вызывается при достижении конца для скроллинга
     //    Её булевый ответ означает continue?
@@ -762,7 +826,7 @@
             
             if (isVisible) {
               ele.classList.add(CN__is_MARKED_MEDIA);
-              await presentMedia(type, selsGroup, ele);
+              await presentMedia(type, selsGroup, ele, recalcPosFunc);
               lastTime = performance.now();
             }
           }
@@ -785,14 +849,12 @@
       }
     };
     
-    const switchLoaderVis = createLoader();
-    showControl(stopRequestedRef, pageRecording);
     await doScroll();
 
     /* ------------------
       START: Завершение записи экрана
     -------------------*/
-    switchLoaderVis(true);
+    loader.switchVis(true);
     if (pageRecording) {
       pageRecording.mediaRecorder.stop();
       // Подождём последний ondataavailable
@@ -813,7 +875,7 @@
         chrome.runtime.sendMessage({ cmd: 'stopCapture' }, res => resolve(res))
       );
     }
-    switchLoaderVis(false);
+    loader.switchVis(false);
     /* ------------------
       START: Завершение записи экрана
     -------------------*/
