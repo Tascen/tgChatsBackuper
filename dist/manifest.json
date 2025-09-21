@@ -13,9 +13,6 @@
     "downloads"
   ],
   "host_permissions": ["https://web.telegram.org/*"],
-  "background": {
-    "service_worker": "background.js"
-  },
   "content_scripts": [
     {
       "matches": ["https://web.telegram.org/*"],

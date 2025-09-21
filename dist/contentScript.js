@@ -10,6 +10,8 @@
   //    для возможности пользователю прекращать запись *(или останавливать) текущего чата,
   //    путем перехода на другой чат
   //    *При этом отображать пользователю конфирм оверлей с соответствующей информацией
+  // TODO: Добавить отслеживание, с соответсвующей обработкой,
+  //    перехода пользователем на другую вкладку во время записи
 
   console.log("DEBUG");
   
@@ -718,7 +720,7 @@
 
     return [1500, 1];
   }
-  const presentMedia = async (type, group, ele, recalcUiFunc)=>{
+  const presentMedia = async (type, group, ele, recalcUiFunc, pageRecording)=>{
     // TODO: Добавить обработку кейса когда прежде чем продемонстрировать медиа (в основном видео или фото), 
     //    по нему необходимо кликнуть для загрузки *(такое происходит когда в настройках отключена авто-загрузка) 
     if (type === "image") {
@@ -927,24 +929,19 @@
       START: Попытка начать запись экрана
     -------------------*/
     let pageRecording = null;
-    // попытка через background (см. вариант B), но если она вернула неудачу — fallback на getDisplayMedia
-    const startResp = await new Promise(resolve =>
-      chrome.runtime.sendMessage({ cmd: 'startCapture' }, res => resolve(res))
-    );
-    if (!startResp || !startResp.ok) {
-      // FALLBACK: показать диалог "share screen/tab/window"
-      try {
-        const stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
-        const recordedBlobs = [];
-        const mediaRecorder = new MediaRecorder(stream, { mimeType: 'video/webm; codecs=vp8,opus' });
 
-        mediaRecorder.ondataavailable = (e) => { if (e.data && e.data.size) recordedBlobs.push(e.data); };
-        mediaRecorder.start(1000);
+    try {
+      const stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
+      const recordedBlobs = [];
+      const mediaRecorder = new MediaRecorder(stream, { mimeType: 'video/webm; codecs=vp8,opus' });
 
-        pageRecording = { mediaRecorder, stream, recordedBlobs, startTimePoint: performance.now() };
-      } catch (err) {
-        console.error('getDisplayMedia failed or was cancelled by user', err);
-      }
+      mediaRecorder.ondataavailable = (e) => { if (e.data && e.data.size) recordedBlobs.push(e.data); };
+      mediaRecorder.start(1000);
+      // mediaRecorder.onstop = ()=>{pageRecording.isStoped = true;}
+
+      pageRecording = { mediaRecorder, stream, recordedBlobs, isStoped: false, startTimePoint: performance.now() };
+    } catch (err) {
+      console.error('getDisplayMedia failed or was cancelled by user', err);
     }
 
     if (!pageRecording) {alert("FAILED"); return}
@@ -1064,26 +1061,21 @@
       START: Завершение записи экрана
     -------------------*/
     loader.switchVis(true);
-    if (pageRecording) {
-      pageRecording.mediaRecorder.stop();
-      // Подождём последний ondataavailable
-      await new Promise(r => setTimeout(r, 700));
-      const blob = new Blob(pageRecording.recordedBlobs, { type: 'video/webm' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `screencast_${Date.now()}.webm`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 10000);
-      pageRecording.stream.getTracks().forEach(t => t.stop());
-    } else {
-      // Если был запущен background/offscreen-режим (вариант B), отправим команду остановить запись
-      await new Promise(resolve =>
-        chrome.runtime.sendMessage({ cmd: 'stopCapture' }, res => resolve(res))
-      );
-    }
+    
+    pageRecording.mediaRecorder.stop();
+    // Подождём последний ondataavailable
+    await new Promise(r => setTimeout(r, 700));
+    const blob = new Blob(pageRecording.recordedBlobs, { type: 'video/webm' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `screencast_${Date.now()}.webm`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    pageRecording.stream.getTracks().forEach(t => t.stop());
+
     loader.switchVis(false);
     hideInvisScreen();
     /* ------------------
