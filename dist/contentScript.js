@@ -1018,28 +1018,33 @@
 
         // Попытка зафектироваться на специальных элемента попадающих в область видимости 
         //    *К таким относяться аудио/видео сообщения кружочки, а так же загружающиеся фото
+        const visibleElements = [];
         for (const [type, selsGroup] of Object.entries(SPECIAL_MESSAGES_SELECTORS)) {
-          const elems = Array.from(scrollableMsgContainer.querySelectorAll(selsGroup.curr)).filter((ele)=>!ele.classList.contains(CN__is_MARKED_MEDIA));
+          const elems = Array.from(scrollableMsgContainer.querySelectorAll(selsGroup.curr))
+            .filter((ele) => !ele.classList.contains(CN__is_MARKED_MEDIA));
+
+          const containerRect = scrollableMsgContainer.getBoundingClientRect();
+
           for (const ele of elems) {
             const rect = ele.getBoundingClientRect();
-            // Проверим находится ли элемент в зоне видимости контейнера
-            const containerRect = scrollableMsgContainer.getBoundingClientRect();
-            const isVisible = (true &&
-              (rect.bottom > containerRect.top) &&
-              (rect.top < containerRect.bottom) &&
-              rect.top >= headerOffset
-            );
-            
+            const isVisible =
+              rect.bottom > containerRect.top &&
+              rect.top < containerRect.bottom &&
+              rect.top >= headerOffset;
+
             if (isVisible) {
-              ele.classList.add(CN__is_MARKED_MEDIA);
-              console.log(ele);
-              await presentMedia(type, selsGroup, ele, recalcPosFunc);
-              // Данный вызов recalcPosFunc обернутый в setTimeout, необходим для того,
-              //    чтобы UI был выравнен всегда  
-              setTimeout(recalcPosFunc);
-              lastTime = performance.now();
+              visibleElements.push({ ele, type, selsGroup, top: rect.top });
             }
           }
+        }
+
+        visibleElements.sort((a, b) => b.top - a.top);
+        for (const { ele, type, selsGroup } of visibleElements) {
+          ele.classList.add(CN__is_MARKED_MEDIA);
+          console.log(ele);
+          await presentMedia(type, selsGroup, ele, recalcPosFunc);
+          setTimeout(recalcPosFunc);
+          lastTime = performance.now();
         }
 
         // Здесь идёт проверка на то есть ли ещё сообщения в чате
@@ -1050,7 +1055,6 @@
             stopRequestedRef.current = true;
             break;
           } else {
-            // если нужно продолжать — можно перепрыгнуть в начало и продолжить
             break;
           }
         }
