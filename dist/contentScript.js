@@ -671,7 +671,7 @@
   document.addEventListener("mousedown", (event) => {
     const chatCard = event.target.closest(S__CHAT_CARD);
     
-    if (!chatCard && event.button !== 2) {return;}
+    if (!chatCard || event.button !== 2) {return;}
     
     const observer = new MutationObserver((...[, obs])=>{
       const menu = document.querySelector(S__CHAT_CONTEXT_MENU_OPTIONS_PARENT_NODE);
