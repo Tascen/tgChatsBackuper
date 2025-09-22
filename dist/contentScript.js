@@ -114,7 +114,7 @@
         ".audio-toggle"
       ].join(", "),
       globalPlaybackRateBtn: [
-        ".pinned-audio-wrapper .btn-menu-toggle:has(> .playback-rate-menu) > *:not(.btn-menu)"
+        ".pinned-audio.is-visible .btn-menu-toggle:has(> .playback-rate-menu) > *:not(.btn-menu)"
       ].join(", "),
       claimStopGlobalCurrentAudio: [
         ".pinned-audio-wrapper .pinned-audio-ico"
@@ -137,7 +137,7 @@
         "canvas"
       ].join(", "),
       globalPlaybackRateBtn: [
-        ".pinned-audio-wrapper .btn-menu-toggle:has(> .playback-rate-menu) > *:not(.btn-menu)"
+        ".pinned-audio.is-visible .btn-menu-toggle:has(> .playback-rate-menu) > *:not(.btn-menu)"
       ].join(", "),
       claimStopGlobalCurrentAudio: [
         ".pinned-audio-wrapper .pinned-audio-ico"
@@ -458,11 +458,14 @@
       control.classList.add(CN__IS_SHOW);
     }, 50);
 
-    return ()=>{
-      const chatHeaderRect = document.querySelector(S__CHAT_HEADER)?.getBoundingClientRect() || {top: 0, height: 0, left: 0, width: 0};
-      const chatHeaderMostLeftedChildRect = document.querySelector(S__CHAT_HEADER_MOST_LEFTED_CHILD)?.getBoundingClientRect() || {top: 0, height: 0, left: 0, width: 0};
-      control.style.top = `calc(${chatHeaderRect.top + chatHeaderRect.height}px + 1rem)`;
-      control.style.left = `calc(${chatHeaderMostLeftedChildRect.left + chatHeaderMostLeftedChildRect.width}px - 1.5rem)`;
+    return {
+      hide: ()=>control.classList.remove(CN__IS_SHOW),
+      recalcPos: ()=>{
+        const chatHeaderRect = document.querySelector(S__CHAT_HEADER)?.getBoundingClientRect() || {top: 0, height: 0, left: 0, width: 0};
+        const chatHeaderMostLeftedChildRect = document.querySelector(S__CHAT_HEADER_MOST_LEFTED_CHILD)?.getBoundingClientRect() || {top: 0, height: 0, left: 0, width: 0};
+        control.style.top = `calc(${chatHeaderRect.top + chatHeaderRect.height}px + 1rem)`;
+        control.style.left = `calc(${chatHeaderMostLeftedChildRect.left + chatHeaderMostLeftedChildRect.width}px - 1.5rem)`;
+      }
     }
   }
   const setSafeInvisScreen = ()=>{
@@ -699,7 +702,7 @@
       *Которая запускает соответствующую US
   -------------------*/
   // Данная функция возвращает длительность паузы в ms
-  let g__playbackRate /*: number*/;
+  let g__playbackRate/*: number*/;
   const onMediaEncountered = (ele, playbackRateBtn)=>{
     try {
       const txt = ele.innerText || "";
@@ -978,12 +981,13 @@
 
     let stopRequestedRef = {current: false};
     const loader = createLoader();
-    const recalcControlPos = showControl(stopRequestedRef, pageRecording);
+    const control = showControl(stopRequestedRef, pageRecording);
     const hideInvisScreen = setSafeInvisScreen();
     const recalcPosFunc = ()=>{
       chatHeaderRect = document.querySelector(S__CHAT_HEADER)?.getBoundingClientRect();
       headerOffset = chatHeaderRect.top + chatHeaderRect.height;
-      recalcControlPos(); loader.recalcPos()
+      control.recalcPos();
+      loader.recalcPos()
     };
 
     // Данная функция вызывается при достижении конца для скроллинга
@@ -1060,7 +1064,8 @@
     /* ------------------
       START: Завершение записи экрана
     -------------------*/
-    loader.switchVis(true);
+    control.hide();
+    setTimeout(()=>loader.switchVis(true));
     
     pageRecording.mediaRecorder.stop();
     // Подождём последний ondataavailable
