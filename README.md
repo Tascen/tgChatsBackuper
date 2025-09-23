@@ -22,5 +22,6 @@
 
 
 ## Приложение
+  * TODOs [RU](./docs/todos.RU.md)
   * Политики конфиденциальности [RU](./docs/privacy.RU.md)
   * [EN](./docs/README.EN.md)
