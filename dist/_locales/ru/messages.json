@@ -1,0 +1,23 @@
+{
+  "appName": {
+    "message": "Бэкап TG чатов",
+    "description": "Название расширения"
+  },
+  "appShortName": {
+    "message": "tg-chats-backuper",
+    "description": "Короткое название для панели браузера"
+  },
+  "appDescription": {
+    "message": "С этим расширение, можно сохранить любой Телеграм чат, при помощи скрининга экрана",
+    "description": "Описание расширения"
+  },
+
+  "btnLabel_forStartScreanCast": {
+    "message": "Записать чат",
+    "description": "Текст кнопки запускающей US записи чата"
+  },
+  "alert_clickByBlockedSpace": {
+    "message": "Область недоступна",
+    "description": "Текст всплывающей подсказки при клике по заблокированной области, создаваемой во время записи"
+  }
+}

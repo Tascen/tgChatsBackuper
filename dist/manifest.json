@@ -1,15 +1,43 @@
 {
-    "manifest_version": 3,
-    "name": "tg-chats-backuper",
-    "version": "1.0",
-    "description": "Скрининг содержимого телеграм чата",
-    "permissions": [
-      "webNavigation",
-      "activeTab",
-      "storage",
-      "tabs"
-    ],
-    "host_permissions": [
-      "https://web.telegram.org/"
-    ]
+  "manifest_version": 3,
+
+  "name": "__MSG_appName__",
+  "short_name": "tg-backup",
+  "version": "1.0",
+  "version_name": "MVP",
+  "description": "__MSG_appDescription__",
+  "privacy_policy": "https://github.com/Tascen/tgChatsBackuper/docs/privacy.RU.md",
+  "icons": {
+    "16": "icons/favicons/favicon-16x16.png",
+    "32": "icons/favicons/favicon-32x32.png",
+    "36": "icons/favicons/favicon-36x36.png",
+    "48": "icons/favicons/favicon-48x48.png",
+    "128": "icons/favicons/favicon-128x128.png"
+  },
+  "default_locale": "ru",
+
+  "permissions": [
+    "scripting",
+    "activeTab",
+    "tabs",
+    "contextMenus",
+    "storage",
+    "tabCapture",
+    "downloads"
+  ],
+  "incognito": "spanning",
+  "host_permissions": ["https://web.telegram.org/*"],
+  "content_scripts": [
+    {
+      "matches": ["https://web.telegram.org/*"],
+      "js": ["contentScript.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": ["injectedIntoPageScript.js"],
+      "matches": ["https://web.telegram.org/*"]
+    }
+  ]
 }
