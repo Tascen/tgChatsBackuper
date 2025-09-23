@@ -13,6 +13,7 @@
     "48": "icons/favicons/favicon-48x48.png",
     "128": "icons/favicons/favicon-128x128.png"
   },
+  "default_locale": "ru",
 
   "permissions": [
     "scripting",

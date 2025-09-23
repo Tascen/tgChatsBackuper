@@ -149,6 +149,8 @@
   const CN__IS_ACTIVE = "is-active";
   const CN__is_MARKED_MEDIA = "is-markered_media";
 
+  const LOC__BTN_FOR_START_SCREAN_CAST = chrome.i18n.getMessage("btnLabel_forStartScreanCast");
+  const LOC__ALERT_CLICK_BY_BLOCKED_SPACE = chrome.i18n.getMessage("alert_clickByBlockedSpace");
   
   
   (function injectScript(path) {
@@ -484,7 +486,7 @@
           z-index: 15;
         }
         .${CL__INJECTED_SAFE_SCREEN}::after {
-          content: "Область недоступна";
+          content: "${LOC__ALERT_CLICK_BY_BLOCKED_SPACE}";
           display: block;
           position: relative;
           margin: calc(50vh - 0.65rem);
@@ -611,7 +613,7 @@
       btn.setAttribute("role", "menuitem")
       btn.setAttribute("tabindex", "0")
       btn.setAttribute("class", "MenuItem compact")
-      btn.innerHTML = `<i class="icon icon-archive" aria-hidden="true"></i><span class="list-item-ellipsis">${"Сделать запись экрана"}</span>`;
+      btn.innerHTML = `<i class="icon icon-archive" aria-hidden="true"></i><span class="list-item-ellipsis">${LOC__BTN_FOR_START_SCREAN_CAST}</span>`;
     } else {
       /*
         <div class="btn-menu-item rp-overflow">
@@ -625,7 +627,7 @@
       //    2) Известно, что может быть, а может и не быть наличие отступа 
       const [icon, text] = btn.innerText.split(/[\n]{0,}[A-ZА-Я]/);
       btn.innerHTML = btn.innerHTML.replace(icon, " ");
-      btn.innerHTML = btn.innerHTML.replace(new RegExp(`[A-Z-А-Я]${text}`), "Сделать запись экрана");
+      btn.innerHTML = btn.innerHTML.replace(new RegExp(`[A-Z-А-Я]${text}`), LOC__BTN_FOR_START_SCREAN_CAST);
     }
 
     btn.classList.add(CL__INJECTED_BTN);
