@@ -1000,7 +1000,7 @@
 
       while (!stopRequestedRef.current) {
         const now = performance.now();
-        const dt = (now - lastTime) / 1000;
+        const dt = (now - lastTime) / 100;
         lastTime = now;
 
         const delta = speedPxPerSec * dt;
