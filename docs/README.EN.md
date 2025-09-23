@@ -23,5 +23,5 @@ To get a chat record, just install, open the Telegram web page, click on any cha
 
 
 ## Application
-  * Privacy Policy [EN](./docs/privacy.RU.md)
-  * [EN](./docs/README.EN.md)
+  * Privacy Policy [RU](./privacy.RU.md)
+  * [RU](https://github.com/Tascen/tgChatsBackuper)
