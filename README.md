@@ -3,8 +3,8 @@
 
 
 
-<!-- ##### Видео демонстрация *(youtube)
-[![esbuild-plugin-tsAlias-path](https://markdown-videos-api.jorgenkh.no/url?url=https%3A%2F%2Fyoutu.be%2FOoEmm6McIlQ)](https://youtu.be/OoEmm6McIlQ) -->
+##### Видео демонстрация *(youtube)
+[![tg-chats-backuper](https://markdown-videos-api.jorgenkh.no/url?url=https%3A%2F%2Fyoutu.be%2FzX1j3FWexHw)](https://youtu.be/zX1j3FWexHw)
 
 
 
@@ -12,7 +12,7 @@
   * Opera
   * Chrome
   * Edge
-> Если среди доступных браузеров нет ващего или в их магазинах нет расширения, то можно попробывать используя _dev mode_ использовать собраную версию размещенную в папке ``
+> Если среди доступных браузеров нет ващего или в их магазинах нет расширения, то можно попробывать используя _dev mode_ установить актуальную собраную версию размещенную в папке `./build` _*(на выбор есть один из файлов `.crx`/`.zip`)_
 
 
 

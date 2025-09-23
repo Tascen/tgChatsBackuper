@@ -1,11 +1,9 @@
 ## The main thing
-A simple extension that allows you to save any Telegram message.
 A simple extension that allows you to save any Telegram chat in video format. 
 
 
-
-<!-- ##### Video demonstration *(youtube)
-[![esbuild-plugin-tsAlias-path](https://markdown-videos-api.jorgenkh.no/url?url=https%3A%2F%2Fyoutu.be%2FOoEmm6McIlQ)](https://youtu.be/OoEmm6McIlQ ) -->
+### Demo video *(youtube)
+[![tg-chats-backuper](https://markdown-videos-api.jorgenkh.no/url?url=https%3A%2F%2Fyoutu.be%2FzX1j3FWexHw)](https://youtu.be/zX1j3FWexHw)
 
 
 

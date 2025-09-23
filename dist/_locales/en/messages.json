@@ -1,0 +1,23 @@
+{
+  "AppName": {
+    "message": "Backup TG chats",
+    "description": "Extension name"
+  },
+    "appShortName": {
+    "message": "tg-chats-backuper",
+    "description": "Short name for the browser panel"
+  },
+  "appDescription": {
+    "message": "With this extension, you can save any Telegram chat using screen screening",
+    "description": "Extension description"
+  },
+
+  "btnLabel_forStartScreanCast": {
+    "message": "Record chat",
+    "description": "Text of the button that starts the chat recording process"
+  },
+  "alert_clickByBlockedSpace": {
+    "message": "Area unavailable",
+    "description": "The text of the popup hint when clicking on the blocked area created during recording"
+  }
+}

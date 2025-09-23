@@ -23,11 +23,11 @@
   ].join(", ");
   const S__CHAT_CARD = [
     ".ListItem, .Chat, .chat-item-clickable",
-    "chatlist-chat, a[href]"
+    ".chatlist-chat, a[href]"
   ].join(", ");
   const S__CHAT_CARD_TITLE = [
     // ".ListItem, .Chat, .chat-item-clickable",
-    "chatlist-chat, a[href] .peer-title"
+    ".chatlist-chat, a[href] .user-title .peer-title"
   ].join(", ");
   const S__CHAT_CONTEXT_MENU_OPTIONS_PARENT_NODE = [
     ".menu-container:has(> .MenuItem), .menu-container *:has(> .MenuItem)",
@@ -78,7 +78,7 @@
   const SPECIAL_MESSAGES_SELECTORS = {
     "image": {
       curr: [
-        `${S__CHAT_ANY_MESSAGE[1]}:has(.media-container:not(.reply-media):not(.webpage-preview) img, .media-container:not(.reply-media):not(.webpage-preview) canvas):not(:has(.media-round))`,
+        `${S__CHAT_ANY_MESSAGE[1]}:has(.media-container:not(.reply-media):not(.webpage-preview) img, .media-container:not(.reply-media):not(.webpage-preview) canvas):not(:has(.media-round)):not(:has(video))`,
       ].join(", "),
       anyTypeClickableMediaContainer: [
         ".media-container"
@@ -704,7 +704,7 @@
       const playbackRateTxt = playbackRateBtn?.innerText || "";
       // Регулярное выражение /(?:(\d+):)?(\d{1,2})$/ было заменено на /(?:(\d+):)?(\d{1,2})/
       //    так как в некоторых верстках ТГ содержимое txt может иметь символ иконку
-      const m = txt.trim().match(/(?:(\d+):)?(\d{1,2})/);
+      const m = txt.replace(/.*\//, "").trim().match(/(?:(\d+):)?(\d{1,2})/);
       const rate = playbackRateTxt.length
         ? (playbackRateTxt.length == 1 || isNaN(Number(playbackRateTxt.slice(0, -1))) ? PLAYBACK_RATE_ICONS_MAP[playbackRateTxt] : playbackRateTxt.slice(0, -1))
         : 1;
@@ -1025,7 +1025,7 @@
             const isVisible =
               rect.bottom > containerRect.top &&
               rect.top < containerRect.bottom &&
-              rect.top >= headerOffset;
+              rect.top >= (headerOffset + 40);
 
             if (isVisible) {
               visibleElements.push({ ele, type, selsGroup, top: rect.top });
